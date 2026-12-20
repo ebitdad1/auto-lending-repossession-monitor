@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Auto ABS Credit Monitor — loan-level data from SEC EDGAR</title>
+<meta name="claude:search" content="A dashboard of U.S. auto loan credit performance computed from Form ABS-EE loan-level filings on SEC EDGAR. It tracks delinquency, net losses, repossessions, auction recoveries, credit scores and new securitization deals by issuer, credit tier, state and vehicle make. Line charts, stacked bars, sortable tables and a state tile map on a light grey ground. Also known as an auto ABS performance tracker or subprime auto credit monitor.">
+<style>
+.abs{color-scheme:light;--surface-0:#f6f6f4;--surface-1:#ffffff;--border:#e3e3df;--grid:#ececea;--text-primary:#191919;--text-secondary:#5f5f5c;--text-tertiary:#8a8a86;
+ --s1:#257de0;--s2:#f47230;--s3:#00b894;--seq-lo:#e8f1fc;--seq-hi:#0f4a96;--accent:#1b64be;--up:#b3261e;--down:#0b7a1f;
+ font:14px/1.45 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--text-primary);background:var(--surface-0);}
+@media (prefers-color-scheme:dark){:root:where(:not([data-theme="light"])) .abs{color-scheme:dark;--surface-0:#111111;--surface-1:#191919;--border:#2e2e2e;--grid:#262626;--text-primary:#efefef;--text-secondary:#a9a9a9;--text-tertiary:#7b7b7b;
+ --s1:#338ced;--s2:#e76624;--s3:#00a888;--seq-lo:#1c2a3b;--seq-hi:#84b9f3;--accent:#6aabf1;--up:#ff8a80;--down:#5fd47a;}}
+:root[data-theme="dark"] .abs{color-scheme:dark;--surface-0:#111111;--surface-1:#191919;--border:#2e2e2e;--grid:#262626;--text-primary:#efefef;--text-secondary:#a9a9a9;--text-tertiary:#7b7b7b;
+ --s1:#338ced;--s2:#e76624;--s3:#00a888;--seq-lo:#1c2a3b;--seq-hi:#84b9f3;--accent:#6aabf1;--up:#ff8a80;--down:#5fd47a;}
+.abs *{box-sizing:border-box}
+.abs-wrap{max-width:1240px;margin:0 auto;padding:24px 20px 60px}
+.abs h1{font-size:26px;line-height:1.2;margin:0 0 6px;font-weight:650;letter-spacing:-.01em}
+.abs h2{font-size:18px;margin:38px 0 4px;font-weight:620}
+.abs h3{font-size:14px;margin:0 0 2px;font-weight:600}
+.abs .sub{color:var(--text-secondary);margin:0 0 14px;max-width:820px}
+.abs .note{color:var(--text-tertiary);font-size:12px;margin-top:6px}
+.abs a{color:var(--accent)}
+.abs-nav{display:flex;gap:6px;flex-wrap:wrap;margin:16px 0 8px}
+.abs-nav a{font-size:13px;text-decoration:none;color:var(--text-secondary);border:1px solid var(--border);padding:4px 10px;border-radius:999px;background:var(--surface-1)}
+.abs-nav a:hover{color:var(--text-primary)}
+.abs-grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr))}
+.abs-kpis{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));margin-top:14px}
+.abs-card{background:var(--surface-1);border:1px solid var(--border);border-radius:10px;padding:14px 16px;min-width:0}
+.abs-kpi .lab{font-size:12px;color:var(--text-secondary)}
+.abs-kpi .val{font-size:26px;font-weight:650;margin:2px 0;font-variant-numeric:tabular-nums}
+.abs-kpi .cmp{font-size:12px;color:var(--text-secondary)}
+.abs-kpi .cmp b{font-weight:600;color:var(--text-primary)}
+.abs .chart{width:100%;position:relative}
+.abs svg{display:block;overflow:visible}
+.abs svg text{fill:var(--text-secondary);font-size:11px}
+.abs .axis line,.abs .axis path{stroke:var(--grid)}
+.abs .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--text-secondary);margin:6px 0 4px}
+.abs .legend i{display:inline-block;width:14px;height:2px;vertical-align:middle;margin-right:5px;border-radius:2px}
+.abs .legend i.box{height:10px;width:10px;border-radius:2px}
+.abs-tip{position:fixed;pointer-events:none;background:var(--surface-1);border:1px solid var(--border);border-radius:8px;padding:8px 10px;font-size:12px;box-shadow:0 4px 18px rgba(0,0,0,.12);z-index:50;display:none;max-width:280px;color:var(--text-primary)}
+.abs-tip .h{color:var(--text-secondary);margin-bottom:4px}
+.abs-tip .r{display:flex;align-items:center;gap:6px;white-space:nowrap}
+.abs-tip .r i{width:12px;height:2px;border-radius:2px;display:inline-block}
+.abs-tip .r b{font-variant-numeric:tabular-nums}
+.abs table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+.abs th,.abs td{padding:6px 8px;border-bottom:1px solid var(--grid);text-align:right;white-space:nowrap}
+.abs th:first-child,.abs td:first-child,.abs th.l,.abs td.l{text-align:left}
+.abs th{font-weight:600;color:var(--text-secondary);font-size:12px;cursor:pointer;user-select:none;position:sticky;top:0;background:var(--surface-1)}
+.abs th[aria-sort]::after{content:" ↓";color:var(--text-tertiary)}
+.abs th[aria-sort=ascending]::after{content:" ↑"}
+.abs tbody tr:hover{background:var(--surface-0)}
+.abs .tscroll{overflow:auto;max-height:520px}
+.abs .pill{display:inline-block;font-size:11px;padding:1px 7px;border-radius:999px;border:1px solid var(--border);color:var(--text-secondary)}
+.abs .sw{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:6px;vertical-align:middle}
+.abs-controls{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:8px 0 12px}
+.abs select{max-width:100%;font:inherit;padding:5px 8px;border-radius:7px;border:1px solid var(--border);background:var(--surface-1);color:var(--text-primary)}
+.abs .seg-btn{font:inherit;font-size:13px;padding:4px 10px;border-radius:999px;border:1px solid var(--border);background:var(--surface-1);color:var(--text-secondary);cursor:pointer}
+.abs .seg-btn[aria-pressed=true]{background:var(--text-primary);color:var(--surface-1);border-color:var(--text-primary)}
+.abs .tiles{display:grid;grid-template-columns:repeat(12,1fr);gap:3px;max-width:640px}
+.abs .tile{aspect-ratio:1;border-radius:4px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:11px;font-weight:600;cursor:default;min-width:0}
+.abs .tile span{font-size:9.5px;font-weight:500;opacity:.85}
+.abs .scale{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--text-secondary);margin-top:8px}
+.abs .scale .bar{width:160px;height:8px;border-radius:4px;background:linear-gradient(90deg,var(--seq-lo),var(--seq-hi))}
+.abs .method li{margin:4px 0;color:var(--text-secondary)}
+.abs .method b{color:var(--text-primary)}
+@media (max-width:620px){.abs h1{font-size:21px}.abs-kpi .val{font-size:22px}}
+</style>
+</head>
+<body>
+<div class="abs"><div class="abs-wrap">
+<header>
+  <h1>Auto ABS Credit Monitor</h1>
+  <p class="sub">Delinquency, losses, repossessions, auction recoveries and credit scores across every publicly registered U.S. auto loan securitization, computed loan by loan from issuers' Form ABS-EE filings on SEC EDGAR. Nothing here comes from news or third-party data.</p>
+  <div class="note" id="asof"></div>
+  <nav class="abs-nav">
+    <a href="#trends">Trends</a><a href="#repos">Repossessions</a><a href="#recoveries">Recoveries</a><a href="#issuers">Issuers</a><a href="#drill">Issuer detail</a><a href="#credit">Credit scores</a><a href="#deals">New deals</a><a href="#states">States</a><a href="#vehicles">Vehicles</a><a href="#method">Method &amp; sources</a>
+  </nav>
+</header>
+
+<section id="kpis" class="abs-kpis"><div class="abs-card abs-kpi"><div class="lab">Loading data from the latest EDGAR build…</div></div></section>
+
+<h2 id="trends">Delinquency and losses</h2>
+<p class="sub">Share of outstanding pool balance at least 60 days past due, and annualized net loss (charge-offs less recoveries, × 12, over beginning balance). Each line is the balance-weighted total of all trusts in that credit tier.</p>
+<div class="abs-grid">
+  <div class="abs-card" id="c-dq60"><h3>60+ day delinquency, % of balance</h3><div class="legend" data-leg="seg"></div><div class="chart"></div></div>
+  <div class="abs-card" id="c-netloss"><h3>Annualized net loss rate</h3><div class="legend" data-leg="seg"></div><div class="chart"></div></div>
+  <div class="abs-card" id="c-dq30"><h3>30+ day delinquency, % of balance</h3><div class="legend" data-leg="seg"></div><div class="chart"></div></div>
+  <div class="abs-card" id="c-gross"><h3>Annualized gross charge-off rate</h3><div class="legend" data-leg="seg"></div><div class="chart"></div></div>
+</div>
+
+<h2 id="repos">Repossessions</h2>
+<p class="sub">New repossessions are loans whose repossession flag turned on this month, matched loan by loan against the trust's prior-month filing. The rate is annualized new repos per active loan.</p>
+<div class="abs-grid">
+  <div class="abs-card" id="c-repos"><h3>New repossessions per month (loans in public ABS)</h3><div class="legend" data-leg="segbox"></div><div class="chart"></div></div>
+  <div class="abs-card" id="c-reporate"><h3>Annualized repossession rate, % of active loans</h3><div class="legend" data-leg="seg"></div><div class="chart"></div></div>
+</div>
+
+<h2 id="recoveries">Auction recoveries</h2>
+<p class="sub">The source filings report net proceeds from selling each repossessed vehicle (after repo, auction and reconditioning costs) and total recoveries on charged-off loans. These are the issuers' own figures, not auction-house data.</p>
+<div class="abs-grid">
+  <div class="abs-card" id="c-recov"><h3>Recovery rate: recoveries ÷ gross charge-offs, rolling 3 months</h3><div class="legend" data-leg="seg"></div><div class="chart"></div></div>
+  <div class="abs-card" id="c-proceeds"><h3>Average net sale proceeds per repossessed vehicle sold</h3><div class="legend" data-leg="seg"></div><div class="chart"></div></div>
+</div>
+
+<h2 id="issuers">Issuers — latest month</h2>
+<p class="sub" id="iss-sub"></p>
+<div class="abs-controls" id="iss-seg"></div>
+<div class="abs-card"><div class="tscroll"><table id="t-iss"></table></div><div class="note">CarMax net losses run above its servicer reports. See Method &amp; sources.</div></div>
+
+<h2 id="drill">Issuer detail</h2>
+<p class="sub">One issuer's shelf (all of its trusts combined) against the average for its credit tier.</p>
+<div class="abs-controls"><label style="display:flex;gap:8px;align-items:center;max-width:100%">Issuer <select id="iss-pick" style="flex:1;min-width:0"></select></label></div>
+<div class="abs-grid" id="drill-grid"></div>
+<div class="abs-card" style="margin-top:14px"><h3>Source filings for the latest month</h3><div class="note">Each link opens the filing on SEC EDGAR, where the ABS-EE loan-level XML (Exhibit 102) sits alongside the 10-D servicer report.</div><div id="drill-files" class="tscroll" style="max-height:240px;margin-top:8px"></div></div>
+
+<h2 id="credit">Credit scores</h2>
+<div class="abs-grid">
+  <div class="abs-card" id="c-fico"><h3>Balance-weighted average credit score of outstanding loans</h3><div class="legend" data-leg="seg"></div><div class="chart"></div></div>
+  <div class="abs-card" id="c-ficoband"><h3>60+ day delinquency by credit score band, latest month</h3><div class="chart"></div><div class="note">All tiers combined. Score reported at origination.</div></div>
+</div>
+
+<h2 id="deals">New deals and new loans</h2>
+<p class="sub">Each new trust files an ABS-EE describing its starting pool. That is the closest view EDGAR gives of fresh lending that goes into securitizations. Stats are balance-weighted at the cutoff date.</p>
+<div class="abs-grid">
+  <div class="abs-card" id="c-issuance"><h3>New securitized pool balance by month of first filing</h3><div class="legend" data-leg="segbox"></div><div class="chart"></div></div>
+  <div class="abs-card" id="c-dealfico"><h3>Starting-pool credit score vs APR, new deals</h3><div class="legend" data-leg="seg"></div><div class="chart"></div></div>
+</div>
+<div class="abs-card" style="margin-top:14px"><div class="tscroll"><table id="t-deals"></table></div><div class="note">*LTV = original loan amount ÷ the vehicle value the issuer reports, and issuers value vehicles differently (wholesale vs retail). Scores are blank where the prospectus-stage filing omits them.</div></div>
+
+<h2 id="states">States</h2>
+<p class="sub" id="st-sub"></p>
+<div class="abs-controls"><span>Show</span><select id="st-metric">
+  <option value="repo_rate">New repos per 1,000 active loans (3 months)</option>
+  <option value="new_repos_3m">New repos (3 months)</option>
+  <option value="dq60_rate">60+ day delinquent, % of loans</option>
+  <option value="n">Active loans</option>
+</select></div>
+<div class="abs-grid">
+  <div class="abs-card"><div id="tiles" class="tiles"></div><div class="scale"><span id="sc-lo"></span><span class="bar"></span><span id="sc-hi"></span></div></div>
+  <div class="abs-card"><div class="tscroll" style="max-height:420px"><table id="t-states"></table></div></div>
+</div>
+
+<h2 id="vehicles">Vehicles repossessed</h2>
+<p class="sub" id="veh-sub"></p>
+<div class="abs-grid">
+  <div class="abs-card" id="c-makes"><h3>New repossessions by make, last 3 months</h3><div class="chart"></div></div>
+  <div class="abs-card" id="c-my"><h3>New repossessions by vehicle model year, last 3 months</h3><div class="chart"></div></div>
+</div>
+
+<h2 id="method">Method &amp; sources</h2>
+<div class="abs-card method"><ul>
+  <li><b>Source.</b> Form ABS-EE, Exhibit 102 (Reg AB II Schedule AL auto loan asset data), filed monthly on SEC EDGAR with each trust's Form 10-D. Every loan in every public auto loan trust appears in each filing. Filings are found from EDGAR's quarterly form index and downloaded directly from sec.gov.</li>
+  <li><b>Coverage.</b> Publicly registered auto <i>loan</i> trusts only. Lease trusts use a different schema and aren't included yet. Privately placed (144A) deals never appear on EDGAR, so lenders that only securitize privately, and loans kept on balance sheet, aren't here. Motorcycle trusts (Harley-Davidson) are shown in the issuer table but kept out of tier totals.</li>
+  <li><b>Delinquency</b> = balance of active loans 31+/61+/91+ days past due, the same buckets servicers use in their 10-D reports (field <code>currentDelinquencyStatus</code>) ÷ ending pool balance. Servicers define "past due" slightly differently; each explains its definition in Exhibit 103.</li>
+  <li><b>Losses.</b> Gross = sum of <code>chargedoffPrincipalAmount</code>. Recoveries = per loan, the larger of <code>recoveredAmount</code> and <code>repossessedProceedsAmount</code>. Some servicers repeat a loan's recovery in every later month; for them, only the month-over-month increase counts. Rates are monthly amounts × 12 ÷ beginning balance. Single-loan recoveries above $500,000 are treated as keying errors and dropped (example: CarMax Auto Owner Trust 2024-3, September 2026).</li>
+  <li><b>Checked against servicer reports.</b> Santander Drive 2024-3, November 2026: beginning balance matches the 10-D to the cent; net loss $4.55M vs $4.68M reported; new repos 284 vs 312 "vehicles repossessed". CarMax shelves (CARMX, CMXS) fill the loss fields on a different basis than their 10-D. For example, CarMax 2024-1, October 2026: charge-offs $2.47M here vs $1.99M reported, so CarMax net-loss figures run high.</li>
+  <li><b>New repossessions</b> = loans with <code>repossessedIndicator</code> = true this month that weren't flagged in the same trust's prior-month filing. A trust's first month in the window gives no count.</li>
+  <li><b>Credit tiers</b> come from the issuer's shelf (e.g. AmeriCredit, Exeter and Santander Drive are subprime; CarMax Select, Exeter Select and World Omni Select are near-prime). Credit score = <code>obligorCreditScore</code> at origination, weighted by current balance. Commercial-bureau scores on business borrowers (Ford, Ally) are left out.</li>
+  <li><b>Timing.</b> Trusts file 2–4 weeks after month-end, so the latest month fills in over a few weeks. Months with thin coverage at the edges of the window are left out. Amended filings (ABS-EE/A) replace originals.</li>
+  <li><b>Not investment advice.</b> These are computed figures. Check them against each trust's 10-D servicer report before relying on them.</li>
+</ul></div>
+<div class="note" id="foot"></div>
+</div></div>
+<div class="abs-tip" id="tip"></div>
+<script id="abs-data" type="application/json">__DATA__</script>
+<script>
+(async function(){
+const emb = document.getElementById('abs-data').textContent.trim();
+let D;
+try { D = emb && emb !== '__DATA' + '__' ? JSON.parse(emb) : await (await fetch('data.json', {cache:'no-cache'})).json(); }
+catch (e) { document.getElementById('kpis').textContent = 'Could not load data.json: ' + e.message; return; }
+const SEGS = ['Subprime','Near-prime','Prime'];
+const SEGVAR = {'Subprime':'--s1','Near-prime':'--s2','Prime':'--s3','Motorcycle':'--text-tertiary'};
+const root = document.querySelector('.abs');
+const css = v => getComputedStyle(root).getPropertyValue(v).trim();
+const segColor = s => css(SEGVAR[s]||'--text-tertiary');
+const tip = document.getElementById('tip');
+const pct = (v,d=2) => v==null||isNaN(v)?'—':(v*100).toFixed(d)+'%';
+const num = v => v==null?'—':Math.round(v).toLocaleString('en-US');
+const usd = v => v==null?'—':'$'+Math.round(v).toLocaleString('en-US');
+const bn = v => v==null?'—':(v>=1e9?'$'+(v/1e9).toFixed(1)+'B':'$'+(v/1e6).toFixed(0)+'M');
+const monLab = ym => { const [y,m]=ym.split('-'); return ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][+m-1]+' '+y.slice(2); };
+const monLong = ym => { const [y,m]=ym.split('-'); return ['January','February','March','April','May','June','July','August','September','October','November','December'][+m-1]+' '+y; };
+const el = (tag, attrs={}, text) => { const e=document.createElement(tag); for(const k in attrs) e.setAttribute(k, attrs[k]); if(text!=null) e.textContent=text; return e; };
+const NS='http://www.w3.org/2000/svg';
+const sv = (tag, attrs={}) => { const e=document.createElementNS(NS,tag); for(const k in attrs) e.setAttribute(k, attrs[k]); return e; };
+function showTip(evt, head, rows){ tip.replaceChildren(); tip.appendChild(el('div',{class:'h'},head));
+  rows.forEach(r=>{ const d=el('div',{class:'r'}); if(r.color){const i=el('i'); i.style.background=r.color; d.appendChild(i);} d.appendChild(el('b',{},r.value)); d.appendChild(el('span',{},' '+r.label)); tip.appendChild(d); });
+  tip.style.display='block'; const w=tip.offsetWidth, h=tip.offsetHeight; let x=evt.clientX+14, y=evt.clientY+14;
+  if(x+w>innerWidth-8) x=evt.clientX-w-14; if(y+h>innerHeight-8) y=evt.clientY-h-14; tip.style.left=x+'px'; tip.style.top=y+'px'; }
+const hideTip = () => tip.style.display='none';
+function niceTicks(lo, hi, n=4){ const span=hi-lo||1; const step0=span/n; const mag=Math.pow(10,Math.floor(Math.log10(step0))); const err=step0/mag; const step=(err>=7.5?10:err>=3.5?5:err>=1.5?2:1)*mag; const t=[]; for(let v=Math.ceil(lo/step)*step; v<=hi+1e-12; v+=step) t.push(+v.toFixed(12)); return t; }
+
+// ---------- line chart with crosshair ----------
+function lineChart(container, cfg){
+  const host = container.querySelector('.chart'); host.replaceChildren();
+  const W = Math.max(280, host.clientWidth), H = cfg.height||220, m={t:10,r:cfg.endLabels?92:14,b:24,l:48};
+  const xs = cfg.x; const all = cfg.series.flatMap(s=>s.values.filter(v=>v!=null));
+  if(!all.length){ host.appendChild(el('div',{class:'note'},'No data yet.')); return; }
+  let lo = cfg.zero===false? Math.min(...all) : Math.min(0, ...all), hi = Math.max(...all);
+  if(cfg.zero===false){ const pad=(hi-lo)*0.15||1; lo-=pad; hi+=pad; } else hi*=1.08;
+  const ticks = niceTicks(lo,hi); lo=Math.min(lo,ticks[0]); hi=Math.max(hi,ticks[ticks.length-1]);
+  const X = i => m.l + (xs.length<2?0:i*(W-m.l-m.r)/(xs.length-1)), Y = v => m.t + (H-m.t-m.b)*(1-(v-lo)/(hi-lo||1));
+  const svg = sv('svg',{width:W,height:H,role:'img','aria-label':container.querySelector('h3')?.textContent||''});
+  const g = sv('g',{class:'axis'}); svg.appendChild(g);
+  ticks.forEach(t=>{ g.appendChild(sv('line',{x1:m.l,x2:W-m.r,y1:Y(t),y2:Y(t)})); const tx=sv('text',{x:m.l-6,y:Y(t)+4,'text-anchor':'end'}); tx.textContent=cfg.yfmt(t); g.appendChild(tx); });
+  const every = Math.ceil(xs.length/ Math.max(2, Math.floor((W-m.l-m.r)/60)));
+  xs.forEach((x,i)=>{ if(i%every && i!==xs.length-1) return; const tx=sv('text',{x:X(i),y:H-6,'text-anchor':'middle'}); tx.textContent=monLab(x); g.appendChild(tx); });
+  cfg.series.forEach(s=>{ let d='', pen=false; s.values.forEach((v,i)=>{ if(v==null){pen=false;return;} d+=(pen?'L':'M')+X(i).toFixed(1)+','+Y(v).toFixed(1); pen=true; });
+    svg.appendChild(sv('path',{d, fill:'none', stroke:s.color, 'stroke-width':2, 'stroke-linejoin':'round','stroke-linecap':'round','stroke-dasharray':s.dash||''}));
+    const li = s.values.map((v,i)=>v==null?-1:i).filter(i=>i>=0).pop();
+    if(li!=null && li>=0){ svg.appendChild(sv('circle',{cx:X(li),cy:Y(s.values[li]),r:3.5,fill:s.color,stroke:css('--surface-1'),'stroke-width':2}));
+      if(cfg.endLabels){ const t=sv('text',{x:X(li)+8,y:Y(s.values[li])+4}); t.style.fill=css('--text-primary'); t.textContent=s.name+' '+cfg.vfmt(s.values[li]); svg.appendChild(t);} } });
+  // de-collide end labels
+  if(cfg.endLabels){ const labs=[...svg.querySelectorAll('text')].filter(t=>+t.getAttribute('x')>W-m.r); labs.sort((a,b)=>a.getAttribute('y')-b.getAttribute('y')); for(let i=1;i<labs.length;i++){ const p=+labs[i-1].getAttribute('y'), c=+labs[i].getAttribute('y'); if(c-p<13) labs[i].setAttribute('y',p+13);} }
+  const cross = sv('line',{y1:m.t,y2:H-m.b,stroke:css('--text-tertiary'),'stroke-width':1,visibility:'hidden'}); svg.appendChild(cross);
+  const hit = sv('rect',{x:m.l,y:0,width:W-m.l-m.r,height:H,fill:'transparent',tabindex:0}); svg.appendChild(hit);
+  const at = evt => { const r=svg.getBoundingClientRect(); const px=evt.clientX-r.left; let i=Math.round((px-m.l)/((W-m.l-m.r)/Math.max(1,xs.length-1))); i=Math.max(0,Math.min(xs.length-1,i));
+    cross.setAttribute('x1',X(i)); cross.setAttribute('x2',X(i)); cross.setAttribute('visibility','visible');
+    showTip(evt, monLong(xs[i]), cfg.series.map(s=>({color:s.color,label:s.name,value:cfg.vfmt(s.values[i])}))); };
+  hit.addEventListener('pointermove', at); hit.addEventListener('pointerleave', ()=>{cross.setAttribute('visibility','hidden');hideTip();});
+  host.appendChild(svg);
+}
+// ---------- stacked bars by month ----------
+function stackChart(container, cfg){
+  const host = container.querySelector('.chart'); host.replaceChildren();
+  const W = Math.max(280, host.clientWidth), H = cfg.height||220, m={t:10,r:10,b:24,l:56};
+  const xs=cfg.x; const tot = xs.map((_,i)=>cfg.series.reduce((a,s)=>a+(s.values[i]||0),0)); const hi=Math.max(...tot)*1.08||1;
+  const ticks=niceTicks(0,hi); const top=Math.max(hi,ticks[ticks.length-1]);
+  const bw=(W-m.l-m.r)/xs.length, Y=v=>m.t+(H-m.t-m.b)*(1-v/top);
+  const svg=sv('svg',{width:W,height:H}); const g=sv('g',{class:'axis'}); svg.appendChild(g);
+  ticks.forEach(t=>{ g.appendChild(sv('line',{x1:m.l,x2:W-m.r,y1:Y(t),y2:Y(t)})); const tx=sv('text',{x:m.l-6,y:Y(t)+4,'text-anchor':'end'}); tx.textContent=cfg.yfmt(t); g.appendChild(tx); });
+  const every=Math.ceil(xs.length/Math.max(2,Math.floor((W-m.l-m.r)/60)));
+  xs.forEach((x,i)=>{ if(tot[i]===0 && cfg.skipEmpty){} let base=0; const x0=m.l+i*bw+Math.max(2,bw*0.18), w=Math.max(2,bw*0.64);
+    cfg.series.forEach((s,k)=>{ const v=s.values[i]||0; if(!v) return; const y1=Y(base+v), y0=Y(base); const h=Math.max(0,y0-y1-(k>0?2:0));
+      const r=sv('rect',{x:x0,y:y1,width:w,height:h,fill:s.color,rx:k===cfg.series.length-1||true?2:0}); svg.appendChild(r); base+=v; });
+    const hit=sv('rect',{x:m.l+i*bw,y:m.t,width:bw,height:H-m.t-m.b,fill:'transparent'});
+    hit.addEventListener('pointermove',e=>showTip(e,monLong(x)+(cfg.tipNote?cfg.tipNote(i):''),[...cfg.series.map(s=>({color:s.color,label:s.name,value:cfg.vfmt(s.values[i])})),{label:'total',value:cfg.vfmt(tot[i])}]));
+    hit.addEventListener('pointerleave',hideTip); svg.appendChild(hit);
+    if(i%every===0||i===xs.length-1){ const tx=sv('text',{x:m.l+i*bw+bw/2,y:H-6,'text-anchor':'middle'}); tx.textContent=monLab(x); g.appendChild(tx);} });
+  host.appendChild(svg);
+}
+// ---------- horizontal bars ----------
+function hbarChart(container, rows, cfg){
+  const host=container.querySelector('.chart'); host.replaceChildren();
+  const W=Math.max(280,host.clientWidth), bh=20, gap=6, labW=cfg.labW||110, H=rows.length*(bh+gap)+4;
+  const hi=Math.max(...rows.map(r=>r.v))||1; const svg=sv('svg',{width:W,height:H});
+  rows.forEach((r,i)=>{ const y=i*(bh+gap); const w=Math.max(2,(W-labW-70)*r.v/hi);
+    const t=sv('text',{x:labW-8,y:y+bh/2+4,'text-anchor':'end'}); t.style.fill=css('--text-primary'); t.textContent=r.label; svg.appendChild(t);
+    svg.appendChild(sv('rect',{x:labW,y,width:w,height:bh,rx:4,fill:r.color||css('--s1')}));
+    const v=sv('text',{x:labW+w+6,y:y+bh/2+4}); v.textContent=cfg.vfmt(r.v); svg.appendChild(v);
+    const hit=sv('rect',{x:0,y:y-gap/2,width:W,height:bh+gap,fill:'transparent'}); hit.addEventListener('pointermove',e=>showTip(e,r.label,r.tip||[{label:'',value:cfg.vfmt(r.v)}])); hit.addEventListener('pointerleave',hideTip); svg.appendChild(hit); });
+  host.appendChild(svg);
+}
+// ---------- vertical bars (categories) ----------
+function vbarChart(container, rows, cfg){
+  const host=container.querySelector('.chart'); host.replaceChildren();
+  const W=Math.max(280,host.clientWidth), H=cfg.height||220, m={t:10,r:8,b:28,l:48};
+  const hi=Math.max(...rows.map(r=>r.v))*1.1||1; const ticks=niceTicks(0,hi); const top=Math.max(hi,ticks[ticks.length-1]);
+  const bw=(W-m.l-m.r)/rows.length, Y=v=>m.t+(H-m.t-m.b)*(1-v/top); const svg=sv('svg',{width:W,height:H}); const g=sv('g',{class:'axis'}); svg.appendChild(g);
+  ticks.forEach(t=>{ g.appendChild(sv('line',{x1:m.l,x2:W-m.r,y1:Y(t),y2:Y(t)})); const tx=sv('text',{x:m.l-6,y:Y(t)+4,'text-anchor':'end'}); tx.textContent=cfg.yfmt(t); g.appendChild(tx); });
+  const every=Math.ceil(rows.length/Math.max(2,Math.floor((W-m.l-m.r)/(cfg.labGap||34))));
+  rows.forEach((r,i)=>{ const x=m.l+i*bw+Math.max(1,bw*0.12), w=Math.max(2,bw*0.76);
+    svg.appendChild(sv('rect',{x,y:Y(r.v),width:w,height:Math.max(0,Y(0)-Y(r.v)),rx:Math.min(4,w/2),fill:r.color||css('--s1')}));
+    if(i%every===0){ const tx=sv('text',{x:x+w/2,y:H-10,'text-anchor':'middle'}); tx.textContent=r.label; g.appendChild(tx);}
+    const hit=sv('rect',{x:m.l+i*bw,y:m.t,width:bw,height:H-m.t-m.b,fill:'transparent'}); hit.addEventListener('pointermove',e=>showTip(e,r.label,r.tip||[{label:'',value:cfg.vfmt(r.v)}])); hit.addEventListener('pointerleave',hideTip); svg.appendChild(hit); });
+  host.appendChild(svg);
+}
+// ---------- scatter ----------
+function scatter(container, pts, cfg){
+  const host=container.querySelector('.chart'); host.replaceChildren();
+  const W=Math.max(280,host.clientWidth), H=cfg.height||240, m={t:10,r:12,b:34,l:44};
+  const xv=pts.map(p=>p.x), yv=pts.map(p=>p.y); const xl=Math.min(...xv)-10, xh=Math.max(...xv)+10, yl=Math.max(0,Math.min(...yv)-1), yh=Math.max(...yv)+1;
+  const X=v=>m.l+(W-m.l-m.r)*(v-xl)/(xh-xl), Y=v=>m.t+(H-m.t-m.b)*(1-(v-yl)/(yh-yl)); const svg=sv('svg',{width:W,height:H}); const g=sv('g',{class:'axis'}); svg.appendChild(g);
+  niceTicks(yl,yh).forEach(t=>{ if(t<yl||t>yh)return; g.appendChild(sv('line',{x1:m.l,x2:W-m.r,y1:Y(t),y2:Y(t)})); const tx=sv('text',{x:m.l-6,y:Y(t)+4,'text-anchor':'end'}); tx.textContent=t+'%'; g.appendChild(tx); });
+  niceTicks(xl,xh,5).forEach(t=>{ if(t<xl||t>xh)return; const tx=sv('text',{x:X(t),y:H-18,'text-anchor':'middle'}); tx.textContent=t; g.appendChild(tx); });
+  const xt=sv('text',{x:(W+m.l)/2,y:H-2,'text-anchor':'middle'}); xt.textContent='Average credit score at cutoff'; g.appendChild(xt);
+  const yt=sv('text',{x:m.l,y:m.t-0,'text-anchor':'start'}); yt.textContent=''; g.appendChild(yt);
+  pts.forEach(p=>{ const c=sv('circle',{cx:X(p.x),cy:Y(p.y),r:5,fill:p.color,stroke:css('--surface-1'),'stroke-width':2,'fill-opacity':.9}); svg.appendChild(c);
+    const hit=sv('circle',{cx:X(p.x),cy:Y(p.y),r:12,fill:'transparent'}); hit.addEventListener('pointermove',e=>showTip(e,p.label,p.tip)); hit.addEventListener('pointerleave',hideTip); svg.appendChild(hit); });
+  host.appendChild(svg);
+}
+// ---------- sortable table ----------
+function table(tbl, cols, rows, sortKey, desc=true){
+  let key=sortKey, dsc=desc;
+  const render=()=>{ tbl.replaceChildren(); const th=el('thead'), tr=el('tr');
+    cols.forEach(c=>{ const h=el('th',{class:c.l?'l':''},c.label); if(c.key===key) h.setAttribute('aria-sort',dsc?'descending':'ascending'); h.addEventListener('click',()=>{ if(key===c.key) dsc=!dsc; else {key=c.key; dsc=!c.l;} render(); }); tr.appendChild(h); });
+    th.appendChild(tr); tbl.appendChild(th); const tb=el('tbody');
+    const sorted=[...rows].sort((a,b)=>{ const va=a[key], vb=b[key]; if(va==null) return 1; if(vb==null) return -1; return (va>vb?1:va<vb?-1:0)*(dsc?-1:1); });
+    sorted.forEach(r=>{ const tr=el('tr'); cols.forEach(c=>{ const td=el('td',{class:c.l?'l':''}); if(c.render) c.render(td,r); else td.textContent=c.fmt?c.fmt(r[c.key]):(r[c.key]??'—'); tr.appendChild(td); }); tb.appendChild(tr); });
+    tbl.appendChild(tb); };
+  render();
+}
+const safeLink = (url, text) => { const a=el('a',{target:'_blank',rel:'noopener'},text); if(/^https:\/\/www\.sec\.gov\//.test(url)) a.href=url; return a; };
+
+// ---------- data helpers ----------
+const M = D.months; const L = D.latest;
+const segVals = (seg, k) => (D.segments[seg]||[]).map(r=>r?r[k]:null);
+const segSeries = k => SEGS.filter(s=>D.segments[s]).map(s=>({name:s,color:segColor(s),values:segVals(s,k)}));
+const lastOf = (seg,k) => { const a=segVals(seg,k); for(let i=a.length-1;i>=0;i--) if(a[i]!=null) return a[i]; return null; };
+const CMPI = Math.max(0, M.length-13); const CMPM = M[CMPI]; const prevYear = (seg,k) => segVals(seg,k)[CMPI];
+
+function legends(){ document.querySelectorAll('[data-leg]').forEach(L=>{ L.replaceChildren(); SEGS.filter(s=>D.segments[s]).forEach(s=>{ const sp=el('span'); const i=el('i',{class:L.dataset.leg==='segbox'?'box':''}); i.style.background=segColor(s); sp.appendChild(i); sp.appendChild(document.createTextNode(s)); L.appendChild(sp); }); }); }
+
+function kpis(){
+  const host=document.getElementById('kpis'); host.replaceChildren();
+  const A=D.segments.All, la=A[A.length-1];
+  const items=[
+    {lab:'Outstanding balance tracked', val:bn(la.bal), cmp:[['loans',num(la.n)],['trusts',num(la.trusts)]]},
+    {lab:'60+ day delinquency — subprime', val:pct(lastOf('Subprime','dq60')), cmp:[['prime',pct(lastOf('Prime','dq60'))],['in '+monLab(CMPM), pct(prevYear('Subprime','dq60'))]]},
+    {lab:'Annualized net loss — subprime', val:pct(lastOf('Subprime','net_loss')), cmp:[['prime',pct(lastOf('Prime','net_loss'))],['in '+monLab(CMPM), pct(prevYear('Subprime','net_loss'))]]},
+    {lab:'New repossessions, '+monLab(L), val:num(la.new_repos), cmp:[['annualized rate',pct(la.repo_rate)],['subprime',num(lastOf('Subprime','new_repos'))]]},
+    {lab:'Recovery rate — subprime, 3 mo', val:pct(lastOf('Subprime','recovery_3m'),1), cmp:[['avg net proceeds',usd(lastOf('Subprime','avg_proceeds'))]]},
+  ];
+  items.forEach(k=>{ const c=el('div',{class:'abs-card abs-kpi'}); c.appendChild(el('div',{class:'lab'},k.lab)); c.appendChild(el('div',{class:'val'},k.val));
+    const cm=el('div',{class:'cmp'}); k.cmp.forEach(([a,b],i)=>{ if(i) cm.appendChild(document.createTextNode(' · ')); cm.appendChild(document.createTextNode(a+' ')); cm.appendChild(el('b',{},b)); }); c.appendChild(cm); host.appendChild(c); });
+  document.getElementById('asof').textContent = 'Latest month: '+monLong(L)+' (loan data as of month-end) · '+monLong(M[0])+'–'+monLong(L)+' history · built '+D.generated.replace('T',' ')+' UTC from SEC EDGAR';
+}
+
+function trends(){
+  const p1=v=>pct(v,1), p2=v=>pct(v,2);
+  lineChart(document.getElementById('c-dq60'),{x:M,series:segSeries('dq60'),yfmt:p1,vfmt:p2,endLabels:false});
+  lineChart(document.getElementById('c-netloss'),{x:M,series:segSeries('net_loss'),yfmt:p1,vfmt:p2});
+  lineChart(document.getElementById('c-dq30'),{x:M,series:segSeries('dq30'),yfmt:p1,vfmt:p2});
+  lineChart(document.getElementById('c-gross'),{x:M,series:segSeries('gross_loss'),yfmt:p1,vfmt:p2});
+  const r0 = Math.max(0, segVals('All','new_repos').findIndex(v=>v!=null)); const RM = M.slice(r0);
+  stackChart(document.getElementById('c-repos'),{x:RM,series:segSeries('new_repos').map(s=>({...s,values:s.values.slice(r0).map(v=>v??0)})),yfmt:v=>v>=1000?(v/1000)+'k':v,vfmt:num});
+  lineChart(document.getElementById('c-reporate'),{x:RM,series:segSeries('repo_rate').map(s=>({...s,values:s.values.slice(r0)})),yfmt:p1,vfmt:p2});
+  lineChart(document.getElementById('c-recov'),{x:M,series:segSeries('recovery_3m'),yfmt:v=>pct(v,0),vfmt:v=>pct(v,1),zero:true});
+  lineChart(document.getElementById('c-proceeds'),{x:M,series:segSeries('avg_proceeds'),yfmt:v=>'$'+(v/1000).toFixed(0)+'k',vfmt:usd,zero:false});
+  lineChart(document.getElementById('c-fico'),{x:M,series:segSeries('fico'),yfmt:v=>Math.round(v),vfmt:v=>v==null?'—':Math.round(v),zero:false});
+}
+
+let issSeg='All';
+function issuers(){
+  const segs=['All','Subprime','Near-prime','Prime','Motorcycle'];
+  const bar=document.getElementById('iss-seg'); bar.replaceChildren();
+  segs.forEach(s=>{ const b=el('button',{class:'seg-btn','aria-pressed':String(s===issSeg)},s); b.addEventListener('click',()=>{issSeg=s;issuers();}); bar.appendChild(b); });
+  const rows=D.issuers.filter(i=>issSeg==='All'||i.seg===issSeg).map(i=>{ const r=i.series[i.series.length-1]||{}; const p=i.series[CMPI];
+    return {name:i.name, seg:i.seg, trusts:i.trusts_latest, bal:r.bal, n:r.n, fico:r.fico, dq30:r.dq30, dq60:r.dq60, dq60_chg:(r.dq60!=null&&p&&p.dq60!=null)?r.dq60-p.dq60:null, net_loss:r.net_loss, recovery:r.recovery_3m, new_repos:r.new_repos, repo_rate:r.repo_rate, avg_proceeds:r.avg_proceeds}; });
+  table(document.getElementById('t-iss'),[
+    {key:'name',label:'Issuer shelf',l:true,render:(td,r)=>{ const s=el('span',{class:'sw'}); s.style.background=segColor(r.seg); td.appendChild(s); td.appendChild(document.createTextNode(r.name)); }},
+    {key:'seg',label:'Tier',l:true},{key:'trusts',label:'Trusts',fmt:num},{key:'bal',label:'Balance',fmt:bn},{key:'n',label:'Loans',fmt:num},
+    {key:'fico',label:'Avg score',fmt:v=>v?Math.round(v):'—'},{key:'dq30',label:'30+ DQ',fmt:v=>pct(v)},{key:'dq60',label:'60+ DQ',fmt:v=>pct(v)},
+    {key:'dq60_chg',label:'60+ vs '+monLab(CMPM),fmt:v=>v==null?'—':(v>=0?'+':'')+(v*100).toFixed(2)+' pts'},
+    {key:'net_loss',label:'Net loss (ann.)',fmt:v=>pct(v)},{key:'recovery',label:'Recovery (3 mo)',fmt:v=>pct(v,1)},
+    {key:'new_repos',label:'New repos',fmt:num},{key:'repo_rate',label:'Repo rate (ann.)',fmt:v=>pct(v)},{key:'avg_proceeds',label:'Avg proceeds',fmt:usd}
+  ], rows, 'bal');
+  document.getElementById('iss-sub').textContent = monLong(L)+'. Every public trust on each issuer\'s shelf combined. Click a column to sort. Change in 60+ delinquency is measured against '+monLong(CMPM)+'.';
+}
+
+function drill(){
+  const pick=document.getElementById('iss-pick'); if(!pick.options.length){ D.issuers.forEach(i=>pick.appendChild(el('option',{value:i.name},i.name+' — '+i.seg))); pick.addEventListener('change',drill); const sd=D.issuers.find(i=>/SDART/.test(i.name)); if(sd) pick.value=sd.name; }
+  const I=D.issuers.find(i=>i.name===pick.value); const grid=document.getElementById('drill-grid'); grid.replaceChildren();
+  const segS=D.segments[I.seg]||[]; const ic=css('--text-primary'), sc=segColor(I.seg); const cards=[];
+  [['dq60','60+ day delinquency',v=>pct(v,1),v=>pct(v,2)],['net_loss','Annualized net loss',v=>pct(v,1),v=>pct(v,2)],['repo_rate','Annualized repo rate',v=>pct(v,1),v=>pct(v,2)],['recovery_3m','Recovery rate (3-month)',v=>pct(v,0),v=>pct(v,1)],['avg_proceeds','Avg net proceeds per vehicle sold',v=>'$'+(v/1000).toFixed(0)+'k',usd],['fico','Avg credit score (outstanding)',v=>Math.round(v),v=>v==null?'—':Math.round(v)]].forEach(([k,t,yf,vf],i)=>{
+    const c=el('div',{class:'abs-card',id:'drill-'+k}); c.appendChild(el('h3',{},t)); const lg=el('div',{class:'legend'});
+    [[I.name.replace(/ \(.*\)/,''),ic,''],[I.seg+' average',sc,'5 4']].forEach(([n,col,dash])=>{ const sp=el('span'); const ii=el('i'); ii.style.background=col; sp.appendChild(ii); sp.appendChild(document.createTextNode(n)); lg.appendChild(sp); });
+    c.appendChild(lg); c.appendChild(el('div',{class:'chart'})); grid.appendChild(c); cards.push([c,k,yf,vf]); });
+  cards.forEach(([c,k,yf,vf])=>{
+    lineChart(c,{x:M,height:180,series:[{name:I.name.replace(/ \(.*\)/,''),color:ic,values:I.series.map(r=>r?r[k]:null)},{name:I.seg+' avg',color:sc,dash:'5 4',values:segS.map(r=>r?r[k]:null)}],yfmt:yf,vfmt:vf,zero:k==='fico'||k==='avg_proceeds'?false:true});
+  });
+  const f=document.getElementById('drill-files'); f.replaceChildren(); const ul=el('div');
+  I.filings.forEach(x=>{ const d=el('div',{style:'padding:3px 0;font-size:13px'}); d.appendChild(safeLink(x.url,x.trust)); d.appendChild(document.createTextNode(' — filed '+x.filed)); ul.appendChild(d); }); f.appendChild(ul);
+}
+
+function credit(){
+  const order=['No score','<500','500-549','550-599','600-649','650-699','700-749','750+'];
+  const rows=order.map(b=>D.fico.find(f=>f.band===b)).filter(f=>f&&f.bal>0&&f.band!=='No score').map(f=>({label:f.band,v:f.dq60_bal/f.bal,tip:[{label:'60+ DQ of balance',value:pct(f.dq60_bal/f.bal)},{label:'active loans',value:num(f.n)},{label:'balance',value:bn(f.bal)},{label:'gross loss (ann.)',value:pct(f.beg_bal?f.co*12/f.beg_bal:null)}]}));
+  vbarChart(document.getElementById('c-ficoband'),rows,{yfmt:v=>pct(v,0),vfmt:v=>pct(v),labGap:50});
+}
+
+function deals(){
+  const segs=SEGS; const byM={}; D.deals.forEach(d=>{ const k=d.filed.slice(0,7); (byM[k]=byM[k]||{})[d.seg]=((byM[k]||{})[d.seg]||0)+d.bal; });
+  const xs=M.filter(m=>m>=D.deals.reduce((a,d)=>d.filed.slice(0,7)<a?d.filed.slice(0,7):a,'9999'));
+  const months=[...new Set([...Object.keys(byM)])].sort();
+  stackChart(document.getElementById('c-issuance'),{x:months,series:segs.map(s=>({name:s,color:segColor(s),values:months.map(m=>(byM[m]||{})[s]||0)})),yfmt:v=>'$'+(v/1e9).toFixed(0)+'B',vfmt:bn});
+  const pts=D.deals.filter(d=>d.fico&&d.apr&&d.seg!=='Motorcycle').map(d=>({x:d.fico,y:d.apr,color:segColor(d.seg),label:d.trust,tip:[{label:'avg score',value:String(Math.round(d.fico))},{label:'avg APR',value:d.apr.toFixed(2)+'%'},{label:'pool',value:bn(d.bal)},{label:'filed',value:d.filed}]}));
+  scatter(document.getElementById('c-dealfico'),pts,{});
+  table(document.getElementById('t-deals'),[
+    {key:'trust',label:'Trust',l:true,render:(td,r)=>td.appendChild(safeLink(r.url,r.trust))},{key:'seg',label:'Tier',l:true},{key:'filed',label:'First filed',l:true},
+    {key:'bal',label:'Pool balance',fmt:bn},{key:'n',label:'Loans',fmt:num},{key:'avg_amt',label:'Avg orig. amount',fmt:usd},{key:'fico',label:'Avg score',fmt:v=>v?Math.round(v):'—'},
+    {key:'apr',label:'Avg APR',fmt:v=>v?v.toFixed(2)+'%':'—'},{key:'term',label:'Avg term (mo)',fmt:v=>v?v.toFixed(0):'—'},{key:'ltv',label:'Avg LTV*',fmt:v=>pct(v,0)},{key:'pti',label:'Avg PTI',fmt:v=>v?v.toFixed(1)+'%':'—'},{key:'new_pct',label:'New vehicles',fmt:v=>pct(v,0)}
+  ], D.deals, 'filed');
+}
+
+const TILES={AK:[0,0],ME:[0,11],VT:[1,10],NH:[1,11],WA:[2,1],ID:[2,2],MT:[2,3],ND:[2,4],MN:[2,5],IL:[2,6],WI:[2,7],MI:[2,8],NY:[2,9],RI:[2,10],MA:[2,11],OR:[3,1],NV:[3,2],WY:[3,3],SD:[3,4],IA:[3,5],IN:[3,6],OH:[3,7],PA:[3,8],NJ:[3,9],CT:[3,10],CA:[4,1],UT:[4,2],CO:[4,3],NE:[4,4],MO:[4,5],KY:[4,6],WV:[4,7],VA:[4,8],MD:[4,9],DE:[4,10],AZ:[5,2],NM:[5,3],KS:[5,4],AR:[5,5],TN:[5,6],NC:[5,7],SC:[5,8],DC:[5,9],OK:[6,4],LA:[6,5],MS:[6,6],AL:[6,7],GA:[6,8],HI:[7,0],TX:[7,4],FL:[7,9],PR:[7,11]};
+function states(){
+  const metric=document.getElementById('st-metric').value; const S=D.state.map(s=>({...s, repo_rate:s.n?(s.new_repos_3m||0)/s.n*1000:null, dq60_rate:s.n?s.dq60_n/s.n:null}));
+  const fm={repo_rate:v=>v==null?'—':v.toFixed(1), new_repos_3m:num, dq60_rate:v=>pct(v), n:num}[metric];
+  const vals=S.filter(s=>TILES[s.st]&&s.n>500).map(s=>s[metric]||0); const lo=Math.min(...vals), hi=Math.max(...vals);
+  const lc=css('--seq-lo'), hc=css('--seq-hi'); const mix=(t)=>{ const a=[1,3,5].map(i=>parseInt(lc.slice(i,i+2),16)), b=[1,3,5].map(i=>parseInt(hc.slice(i,i+2),16)); return 'rgb('+a.map((x,i)=>Math.round(x+(b[i]-x)*t)).join(',')+')'; };
+  const host=document.getElementById('tiles'); host.replaceChildren();
+  for(let r=0;r<8;r++) for(let c=0;c<12;c++){ const st=Object.keys(TILES).find(k=>TILES[k][0]===r&&TILES[k][1]===c); const d=el('div',{class:'tile'});
+    if(st){ const s=S.find(x=>x.st===st); const v=s?s[metric]:null; const t=(v==null||hi===lo)?0:(v-lo)/(hi-lo); d.style.background=s&&s.n>500?mix(Math.max(0,Math.min(1,t))):css('--grid'); d.style.color=t>0.55?'#fff':css('--text-primary');
+      d.appendChild(document.createTextNode(st)); d.appendChild(el('span',{},s&&s.n>500?fm(v):''));
+      d.addEventListener('pointermove',e=>showTip(e,st,s?[{label:'new repos per 1,000 loans (3 mo)',value:s.repo_rate==null?'—':s.repo_rate.toFixed(1)},{label:'new repos (3 mo)',value:num(s.new_repos_3m||0)},{label:'60+ DQ, % of loans',value:pct(s.dq60_rate)},{label:'active loans',value:num(s.n)}]:[{label:'',value:'no loans'}])); d.addEventListener('pointerleave',hideTip); }
+    host.appendChild(d); }
+  document.getElementById('sc-lo').textContent=fm(lo); document.getElementById('sc-hi').textContent=fm(hi);
+  table(document.getElementById('t-states'),[{key:'st',label:'State',l:true},{key:'n',label:'Active loans',fmt:num},{key:'new_repos_3m',label:'New repos (3 mo)',fmt:num},{key:'repo_rate',label:'Per 1,000 loans',fmt:v=>v==null?'—':v.toFixed(1)},{key:'dq60_rate',label:'60+ DQ % loans',fmt:v=>pct(v)}], S.filter(s=>s.n>0), metric==='n'?'n':metric);
+  document.getElementById('st-sub').textContent='By borrower state. Repossessions cover the last three months ('+D.repo_months.map(monLab).join(', ')+'); loans and delinquency are as of '+monLong(L)+'. All credit tiers, excluding motorcycles. States with fewer than 500 loans are greyed out.';
+}
+
+function vehicles(){
+  const mk=D.make.filter(m=>m.new_repos_3m>0).slice(0,15); const totR=D.make.reduce((a,m)=>a+(m.new_repos_3m||0),0), totN=D.make.reduce((a,m)=>a+(m.n||0),0);
+  hbarChart(document.getElementById('c-makes'),mk.map(m=>({label:m.make,v:m.new_repos_3m,tip:[{label:'new repos (3 mo)',value:num(m.new_repos_3m)},{label:'share of repos',value:pct(m.new_repos_3m/totR,1)},{label:'share of active loans',value:pct(m.n/totN,1)},{label:'60+ DQ, % of loans',value:pct(m.n?m.dq60_n/m.n:null)}]})),{vfmt:num,labW:110});
+  const my=D.model_year.filter(r=>r.year>=2005); vbarChart(document.getElementById('c-my'),my.map(r=>({label:String(r.year).slice(2).padStart(2,'0')==r.year?String(r.year):"'"+String(r.year).slice(2),v:r.repos,tip:[{label:'model year '+r.year,value:num(r.repos)}]})),{yfmt:v=>v>=1000?(v/1000)+'k':v,vfmt:num,labGap:36});
+  document.getElementById('veh-sub').textContent='Make and model year as reported in each repossessed loan\'s record, '+D.repo_months.map(monLab).join(', ')+'. Hover a bar to compare each make\'s share of repos with its share of loans.';
+}
+
+function all(){ legends(); kpis(); trends(); issuers(); drill(); credit(); deals(); states(); vehicles();
+  document.getElementById('foot').textContent='Data: SEC EDGAR Form ABS-EE (Exhibit 102). Built '+D.generated.replace('T',' ')+' UTC.'; }
+document.getElementById('st-metric').addEventListener('change',states);
+all(); let rt; addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(()=>{trends();drill();credit();deals();vehicles();},150);});
+matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change',all);
+new MutationObserver(all).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+})();
+</script>
+</body>
+</html>
