@@ -246,6 +246,10 @@ def main(aggdir, out, filings_csv):
         trusts=sorted(trust_rows, key=lambda x: -x["bal"]),
         repo_months=months[-3:],
     )
+    import lenders
+    base = os.path.dirname(out)
+    data["banks"] = lenders.summarize_fdic(os.path.join(base, "fdic.json"))
+    data["cus"] = lenders.summarize_ncua(os.path.join(base, "ncua_summary.json"))
     import datetime
     data["generated"] = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="minutes")
     json.dump(data, open(out, "w"), separators=(",", ":"), default=float)

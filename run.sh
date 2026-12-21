@@ -22,5 +22,9 @@ PY
 SINCE=$(python3 -c "import datetime;d=datetime.date.today().replace(day=1);m=d.month-int('$MONTHS_BACK');y=d.year+(m-1)//12;m=(m-1)%12+1;print(f'{y}-{m:02d}-01')")
 python3 filings.py data/idx data/filings.csv
 python3 ingest.py data/filings.csv data/agg --since "$SINCE" --workers 3
+# banks (FDIC Call Reports) — quarterly; a failed pull just leaves the bank section out of this build
+python3 fetch_fdic.py data/fdic.json --quarters 8 || echo "FDIC pull failed; continuing"
+# credit unions (NCUA 5300 Call Reports) — quarterly zip files from ncua.gov
+python3 fetch_ncua.py data/ncua_summary.json --quarters 8 --cache data/ncua || echo "NCUA pull failed; continuing"
 python3 build_data.py data/agg data/dashboard.json data/filings.csv
 python3 build_site.py data/dashboard.json template.html site

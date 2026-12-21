@@ -12,7 +12,7 @@ from collections import defaultdict
 from concurrent.futures import ProcessPoolExecutor, as_completed
 import urllib.request
 
-UA = os.environ.get("SEC_USER_AGENT", "David Hutsell dhutsell.research@gmail.com")
+UA = os.environ.get("SEC_USER_AGENT", "")
 FIELD = re.compile(r"<(\w+)>([^<]*)</\1>")
 _lock = threading.Lock(); _last = [0.0]
 
