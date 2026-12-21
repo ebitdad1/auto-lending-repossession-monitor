@@ -111,6 +111,44 @@ def aggregate(zf, name):
     out = dict(meta=meta, totals=T, zero_balance=zb, fico=fico, state=state, make=make, vintage=vint, repo=repo, rec=recl, co=col)
     return json.loads(json.dumps(out))
 
+
+TERM = {"1": "payoff", "2": "return", "3": "repo", "4": "repurchase", "98": "other"}  # Schedule AL Item 4(k)(1)
+
+def aggregate_lease(zf, name):
+    """Auto lease trusts (Schedule AL Item 4). Codes from the SEC's eis_ABS_AutoLeaseAssetData.xsd:
+    terminationIndicator 1 payoff, 2 return, 3 repossession, 4 repurchase, 98 other;
+    zeroBalanceCode 1 terminated, 2 repurchased/replaced, 3 charged-off."""
+    T = blank(); meta = {}; state = defaultdict(blank); make = defaultdict(blank); events = []
+    for d in records(zf, name):
+        if "assetNumber" not in d: continue
+        if not meta:
+            meta = dict(period_end=d.get("reportingPeriodEndDate"), originator=d.get("originatorName"),
+                        servicer=d.get("primaryLeaseServicerName"), kind="autolease")
+        T["records"] += 1
+        beg = num(d.get("reportingPeriodSecuritizationValueAmount")); end = num(d.get("reportingPeriodEndActualSecuritizationAmount"))
+        dq = int(num(d.get("currentDelinquencyStatus"))); score = int(num(d.get("lesseeCreditScore")))
+        st = (d.get("lesseeGeographicLocation") or "NA").strip().upper()[:2]
+        mk = (d.get("vehicleManufacturerName") or "Unknown").strip().title()
+        term = TERM.get((d.get("terminationIndicator") or "").strip()); zb = (d.get("zeroBalanceCode") or "").strip()
+        if zb == "99": zb = ""  # 99 = "unavailable" (BMW uses it on every active lease)
+        co = num(d.get("chargedOffAmount")); proc = num(d.get("liquidationProceedsAmount")); fee = num(d.get("excessFeeAmount"))
+        base = num(d.get("baseResidualValue")); contract = num(d.get("contractResidualValue"))
+        T["beg_val"] += beg
+        if term or zb or co or proc:
+            events.append([d["assetNumber"], term or "", zb or "", round(proc, 2), round(base, 2), round(contract, 2),
+                           round(co, 2), round(fee, 2), st, mk, d.get("vehicleModelYear"), round(beg, 2)])
+        active = end > 0 and not zb and not term
+        if not active: continue
+        T["n"] += 1; T["end_val"] += end; T["base_res"] += base; T["acq"] += num(d.get("acquisitionCost"))
+        for k, lim in (("dq30", 31), ("dq60", 61), ("dq90", 91)):
+            if dq >= lim: T[k + "_val"] += end; T[k + "_n"] += 1
+        if 300 <= score <= 900: T["fico_w"] += score * end; T["fico_bal"] += end
+        T["term_w"] += num(d.get("originalLeaseTermNumber")) * end
+        if d.get("vehicleNewUsedCode") == "1": T["new_val"] += end
+        S = state[st]; S["n"] += 1; S["dq60_n"] += dq >= 61
+        M = make[mk]; M["n"] += 1
+    return json.loads(json.dumps(dict(meta=meta, totals=T, state=state, make=make, events=events)))
+
 def xml_member(zf):
     names = [n for n in zf.namelist() if n.lower().endswith(".xml")]
     for n in names:
@@ -144,6 +182,10 @@ def process(row, outdir):
                     w.writestr(f"doc{i}.xml", m.group(1))
         zf = zipfile.ZipFile(mem)
     name, kind = xml_member(zf)
+    if kind == "autolease":
+        res = aggregate_lease(zf, name); res["filing"] = row
+        tmp = out + ".tmp"; json.dump(res, open(tmp, "w"), separators=(",", ":")); os.replace(tmp, out)
+        return row["acc"], f"{int(res['totals'].get('records', 0))} leases"
     if kind != "autoloan":
         json.dump(dict(skip=kind or "no-autoloan-xml", **row), open(out, "w")); return row["acc"], "skip"
     res = aggregate(zf, name); res["filing"] = row
@@ -155,6 +197,7 @@ if __name__ == "__main__":
     ap.add_argument("--since", default="2025-12-01"); ap.add_argument("--workers", type=int, default=3)
     ap.add_argument("--limit", type=int, default=0); ap.add_argument("--match", default="")
     a = ap.parse_args(); os.makedirs(a.outdir, exist_ok=True)
+    if not UA.strip(): sys.exit("Set SEC_USER_AGENT to your name and email (the SEC requires it), e.g. 'Jane Doe jane@example.com'")
     rows = [r for r in csv.DictReader(open(a.filings)) if r["filed"] >= a.since and a.match.lower() in r["trust"].lower()]
     rows.sort(key=lambda r: r["filed"], reverse=True)
     if a.limit: rows = rows[:a.limit]

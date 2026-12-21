@@ -64,6 +64,7 @@ def main(aggdir, out, filings_csv):
     for fn in glob.glob(os.path.join(aggdir, "*.json")):
         d = json.load(open(fn))
         if "skip" in d or not d.get("meta"): continue
+        if d["meta"].get("kind") == "autolease": continue  # lease trusts are summarized in leases.py
         name, seg = issuer_of(d["filing"]["trust"])
         if not name: continue
         p = ym(d["meta"]["period_end"])
@@ -250,6 +251,8 @@ def main(aggdir, out, filings_csv):
     base = os.path.dirname(out)
     data["banks"] = lenders.summarize_fdic(os.path.join(base, "fdic.json"))
     data["cus"] = lenders.summarize_ncua(os.path.join(base, "ncua_summary.json"))
+    import leases
+    data["leases"] = leases.summarize(aggdir)
     import datetime
     data["generated"] = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="minutes")
     json.dump(data, open(out, "w"), separators=(",", ":"), default=float)

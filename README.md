@@ -3,6 +3,7 @@
 A dashboard of U.S. auto loan credit performance built only from official sources:
 
 - **SEC EDGAR, Form ABS-EE (Exhibit 102):** loan-level data every public auto loan trust files monthly. Covers delinquency, losses, repossessions, auction recoveries, credit scores, new deals, states and vehicles.
+- **SEC EDGAR, auto lease trusts:** the same monthly ABS-EE report for public lease trusts (GM Financial, Ford, Nissan, Mercedes-Benz, BMW, Volkswagen, World Omni, Porsche). Covers turn-ins, buyouts, lease repossessions, auction results vs residual values and credit losses.
 - **FDIC Call Reports** (BankFind Suite API, `api.fdic.gov`): auto loans, past dues, nonaccrual, charge-offs and recoveries for every FDIC-insured bank, quarterly.
 - **NCUA 5300 Call Reports** (quarterly data files, `ncua.gov`): new and used vehicle loans, delinquency, charge-offs, indirect lending and repossessed vehicles held, for every federally insured credit union.
 
@@ -13,6 +14,7 @@ A dashboard of U.S. auto loan credit performance built only from official source
 | 1 | `run.sh` | Downloads EDGAR's quarterly form indexes (`/Archives/edgar/full-index/YYYY/QTRn/form.idx`) |
 | 2 | `filings.py` | Picks out every ABS-EE filed by an auto loan trust (names matched; lease, CMBS and card trusts excluded) |
 | 3 | `ingest.py` | For each new filing, downloads the filing `.zip` from sec.gov and streams the Exhibit 102 XML. It skips anything that isn't the auto-loan schema and writes one compact JSON of aggregates per filing to `data/agg/`. Filings already done are skipped, so daily runs only fetch what's new. |
+| 3a | `ingest.py` (leases) | Lease trusts use the `absee/autolease` schema; `aggregate_lease` reads them and `leases.py` summarizes them |
 | 3b | `fetch_fdic.py` | Pulls the last 8 quarters of bank auto loan data from the FDIC API → `data/fdic.json` |
 | 3c | `fetch_ncua.py` | Downloads the last 9 NCUA quarterly zip files and summarizes credit union vehicle loans → `data/ncua_summary.json` |
 | 4 | `build_data.py` | Combines filings into monthly issuer and credit-tier series, new repossessions (loan-by-loan month-over-month match), recoveries, new deals, and state, credit-score-band and vehicle breakdowns |
@@ -58,6 +60,7 @@ ever cleared, the next run simply rebuilds history (about 40 minutes).
 - **New repossessions:** a loan's `repossessedIndicator` flips to true versus the prior month. This runs slightly below the servicer's "vehicles repossessed" unit count, which also re-counts reinstated vehicles that are repossessed again.
 - **Credit tier:** set by issuer shelf in `build_data.py` (`ISSUERS`). Edit that list to add or regroup issuers.
 
+- **Leases:** termination codes from the SEC lease schema (1 payoff, 2 return, 3 repossession, 4 repurchase, 98 other). Events are counted once, in the first month they appear (matched against all of a trust's earlier filings). A turned-in vehicle counts as sold when net proceeds first reach half its base residual; smaller amounts are post-sale collections. BMW's zero-balance code 99 ("unavailable") is treated as active. Summarized in `leases.py`.
 - **Banks:** FDIC field codes LNAUTO (RC-C 6.c), P3AUTO / P9AUTO / NAAUTO (RC-N), DRAUTOQ / CRAUTOQ (RI-B 5.b, quarter). Checked: Q4 2025 total $536.3B, the FDIC's published figure.
 - **Credit unions:** NCUA accounts 385/370 (new/used), 020C–023C (delinquency), 550C/551C (YTD charge-offs/recoveries), IN0002 (indirect), AS0024 (repossessed vehicles held). Federally insured only (CU_TYPE 1–2). Checked: Q3 2026 $495.4B, NCUA's published figure.
 

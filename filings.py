@@ -1,7 +1,7 @@
 """Build the list of ABS-EE filings for auto loan trusts from EDGAR quarterly form indexes."""
 import re, glob, csv, sys
-INCLUDE = re.compile(r"auto|automobile|drive|carmax|carvana|bridgecrest|vehicle owner|harley|owner trust|receivables trust|world omni|exeter|americredit|gm financial|capital one prime", re.I)
-EXCLUDE = re.compile(r"lease|leasing|mortgage|commercial|\bBANK5?\b|BBCMS|JPM|card|equipment|deere|verizon|student|LLC|funding|corp\.?$|Co II|assets", re.I)
+INCLUDE = re.compile(r"lease trust|leasing trust|lease securitization|lease owner trust|auto|automobile|drive|carmax|carvana|bridgecrest|vehicle owner|harley|owner trust|receivables trust|world omni|exeter|americredit|gm financial|capital one prime", re.I)
+EXCLUDE = re.compile(r"mortgage|commercial|\bBANK5?\b|BBCMS|JPM|card|equipment|deere|verizon|student|LLC|funding|corp\.?$|Co II|assets", re.I)
 rows = {}
 for f in sorted(glob.glob(sys.argv[1] + "/*.idx")):
     for line in open(f, encoding="latin-1"):

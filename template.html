@@ -79,7 +79,7 @@
   <p class="updates"><b>Updates automatically.</b> New securitization filings are pulled from SEC EDGAR every morning, and bank and credit union figures are added each quarter as the FDIC and NCUA release them.</p>
   <div class="note" id="asof"></div>
   <nav class="abs-nav">
-    <a href="#holders">Who holds the loans</a><a href="#trends">ABS trends</a><a href="#repos">Repossessions</a><a href="#recoveries">Recoveries</a><a href="#issuers">Issuers</a><a href="#drill">Issuer detail</a><a href="#credit">Credit scores</a><a href="#deals">New deals</a><a href="#states">States</a><a href="#vehicles">Vehicles</a><a href="#banks">Banks</a><a href="#cus">Credit unions</a><a href="#method">Method &amp; sources</a>
+    <a href="#holders">Who holds the loans</a><a href="#trends">ABS trends</a><a href="#repos">Repossessions</a><a href="#recoveries">Recoveries</a><a href="#issuers">Issuers</a><a href="#drill">Issuer detail</a><a href="#credit">Credit scores</a><a href="#deals">New deals</a><a href="#states">States</a><a href="#vehicles">Vehicles</a><a href="#leases">Leases</a><a href="#banks">Banks</a><a href="#cus">Credit unions</a><a href="#method">Method &amp; sources</a>
   </nav>
 </header>
 
@@ -160,6 +160,21 @@
   <div class="abs-card" id="c-my"><h3>New repossessions by vehicle model year, last 3 months</h3><div class="chart"></div></div>
 </div>
 
+<h2 id="leases">Vehicle leases</h2>
+<p class="sub" id="lease-sub"></p>
+<section class="abs-kpis" id="lease-kpis"></section>
+<div class="abs-grid" style="margin-top:14px">
+  <div class="abs-card" id="c-lease-gain"><h3>Turned-in vehicles: auction price vs residual value</h3><div class="chart"></div><div class="note">Net sale proceeds ÷ the residual value the trust assigned to the vehicle ("base residual"), for vehicles sold that month. Above 0% = auction beat the residual.</div></div>
+  <div class="abs-card" id="c-lease-turnin"><h3>Turn-in rate: share of ending leases where the vehicle came back</h3><div class="chart"></div><div class="note">Returns ÷ (returns + buyouts) each month. Higher turn-in means more vehicles headed to auction.</div></div>
+  <div class="abs-card" id="c-lease-repos"><h3>Lease repossessions per month</h3><div class="chart"></div></div>
+  <div class="abs-card" id="c-lease-proc"><h3>Average net sale price of turned-in vehicles</h3><div class="chart"></div></div>
+</div>
+<div class="abs-card" style="margin-top:14px"><div class="tscroll"><table id="t-lease"></table></div><div class="note">Each issuer's public lease trusts combined, latest month. Issuers code lease endings and sale proceeds differently, so compare each issuer's trend over time more than issuers with each other; "—" means the issuer doesn't report that item. Gross charge-offs are before sale proceeds; World Omni charges off a repossessed lease's full value at repossession, so its figure runs higher. Turn-in rates depend on how each issuer codes lease endings (Volkswagen codes nearly all as returns; Mercedes-Benz codes none).</div></div>
+<div class="abs-grid" style="margin-top:14px">
+  <div class="abs-card" id="c-lease-state"><h3>Lease repossessions by state, last 3 months</h3><div class="chart"></div></div>
+  <div class="abs-card" id="c-lease-make"><h3>Lease repossessions by make, last 3 months</h3><div class="chart"></div></div>
+</div>
+
 <h2 id="banks">Banks</h2>
 <p class="sub" id="bank-sub"></p>
 <section class="abs-kpis" id="bank-kpis"></section>
@@ -187,6 +202,7 @@
   <li><b>New repossessions</b> = loans with <code>repossessedIndicator</code> = true this month that weren't flagged in the same trust's prior-month filing. A trust's first month in the window gives no count.</li>
   <li><b>Credit tiers</b> come from the issuer's shelf (e.g. AmeriCredit, Exeter and Santander Drive are subprime; CarMax Select, Exeter Select and World Omni Select are near-prime). Credit score = <code>obligorCreditScore</code> at origination, weighted by current balance. Commercial-bureau scores on business borrowers (Ford, Ally) are left out.</li>
   <li><b>Timing.</b> Trusts file 2–4 weeks after month-end, so the latest month fills in over a few weeks. Months with thin coverage at the edges of the window are left out. Amended filings (ABS-EE/A) replace originals.</li>
+  <li><b>Vehicle leases.</b> ABS-EE Exhibit 102 for public auto lease trusts (Schedule AL Item 4). Codes from the SEC's lease schema: termination 1 = payoff (buyout), 2 = return, 3 = repossession, 4 = repurchase, 98 = other. Each lease's termination, sale and charge-off is counted once, in the first month it appears, by matching against the trust's earlier filings. A turned-in vehicle counts as sold in the first month its net proceeds reach half its residual value; smaller later amounts are post-sale collections. Values are securitization values (present value of remaining payments plus residual). BMW codes active leases with zero-balance code 99 ("unavailable"), which is treated as active. Lease trusts are kept out of the auto loan totals above.</li>
   <li><b>Banks.</b> FDIC Call Reports (FFIEC 031/041/051) through the FDIC BankFind Suite API (api.fdic.gov): auto loans from Schedule RC-C item 6.c; past due 30–89 days, 90+ days still accruing, and nonaccrual from Schedule RC-N; charge-offs and recoveries from Schedule RI-B item 5.b, for the quarter. Banks file about 30 days after quarter-end. Bank past-due buckets (30–89 days) differ from the ABS buckets (31+/61+), so the two aren't directly comparable.</li>
   <li><b>Credit unions.</b> NCUA 5300 Call Report quarterly data files (ncua.gov), federally insured credit unions only, matching NCUA's published totals. Vehicle loans = accounts 385 (new) + 370 (used); delinquency 30–59 days (020C) and 60+ days (021C–023C); charge-offs and recoveries (550C, 551C) are year-to-date, so each quarter is the change from the prior quarter; indirect loans (IN0002); repossessed vehicles held (AS0024). Checked: Q3 2026 vehicle loans $495.4B ($165.7B new, $329.7B used), the same as NCUA's Quarterly Credit Union Data Summary.</li>
   <li><b>Not investment advice.</b> These are computed figures. Check them against each trust's 10-D servicer report before relying on them.</li>
@@ -538,10 +554,39 @@ function cus(){
   draw();
 }
 
-function all(){ legends(); kpis(); holders(); trends(); issuers(); drill(); credit(); deals(); states(); vehicles(); banks(); cus();
+function leasesSection(){
+  const LS=D.leases; if(!LS){ document.getElementById('lease-sub').textContent='Lease data is not in this build.'; return; }
+  const A=LS.all, M2=LS.months, ac=css('--accent'); const last=A[A.length-1]; const firstEv=A.find(r=>r&&r.ret_gain!=null)||last;
+  document.getElementById('lease-sub').textContent='Every public auto lease securitization (ABS-EE, lease by lease): '+num(last.n)+' leases in '+num(last.trusts)+' trusts from '+LS.shelves.filter(s=>s.trusts_latest).length+' issuers, '+monLong(LS.latest)+'. Leases end three ways: the lessee or dealer buys the vehicle (payoff), the vehicle is turned in and sold at auction (return), or it is repossessed.';
+  kpiRow(document.getElementById('lease-kpis'),[
+    {lab:'Lease value in public ABS', val:bn(last.val), cmp:[['leases',num(last.n)],['60+ DQ',pct(last.dq60)]]},
+    {lab:'Turn-in rate, '+monLab(LS.latest), val:pct(last.turn_in,0), cmp:[[monLab(firstEv.ym), pct(firstEv.turn_in,0)]]},
+    {lab:'Auction vs residual, turned-in vehicles', val:(last.ret_gain>=0?'+':'')+pct(last.ret_gain,1), cmp:[[monLab(firstEv.ym), (firstEv.ret_gain>=0?'+':'')+pct(firstEv.ret_gain,1)],['avg sale', usd(last.ret_proc_avg)]]},
+    {lab:'Lease repossessions, '+monLab(LS.latest), val:num(last.repos), cmp:[['annualized rate', pct(last.repo_rate)],['vehicles turned in', num(last.returns)]]},
+  ]);
+  const vals=k=>A.map(r=>r?r[k]:null);
+  lineChart(document.getElementById('c-lease-gain'),{x:M2,series:[{name:'vs residual',color:ac,values:vals('ret_gain')}],yfmt:v=>pct(v,0),vfmt:v=>v==null?'—':(v>=0?'+':'')+pct(v,1)});
+  lineChart(document.getElementById('c-lease-turnin'),{x:M2,series:[{name:'Turn-in rate',color:ac,values:vals('turn_in')}],yfmt:v=>pct(v,0),vfmt:v=>pct(v,1)});
+  const r0=Math.max(0,A.findIndex(r=>r&&r.repos!=null));
+  vbarChart(document.getElementById('c-lease-repos'),A.slice(r0).map(r=>({label:monLab(r.ym),v:r.repos||0,color:ac,tip:[{label:'repossessions',value:num(r.repos)},{label:'annualized rate',value:pct(r.repo_rate)}]})),{yfmt:v=>num(v),vfmt:num,labGap:56});
+  lineChart(document.getElementById('c-lease-proc'),{x:M2,series:[{name:'Avg net sale price',color:ac,values:vals('ret_proc_avg')}],yfmt:v=>'$'+(v/1000).toFixed(1)+'k',vfmt:usd,zero:false});
+  const rows=LS.shelves.map(s=>{ const r=s.series[s.series.length-1]||{}; return {name:s.name,trusts:s.trusts_latest,val:r.val,n:r.n,dq60:r.dq60,fico:r.fico,turn_in:r.turn_in,ret_gain:r.ret_gain,ret_proc_avg:r.ret_proc_avg,repos:r.repos,repo_rate:r.repo_rate,gcl:r.gross_credit_loss,resid:r.residual_pct}; });
+  table(document.getElementById('t-lease'),[
+    {key:'name',label:'Issuer',l:true},{key:'trusts',label:'Trusts',fmt:num},{key:'val',label:'Value',fmt:bn},{key:'n',label:'Leases',fmt:num},
+    {key:'fico',label:'Avg score',fmt:v=>v?Math.round(v):'—'},{key:'dq60',label:'60+ DQ',fmt:v=>pct(v)},{key:'resid',label:'Residual ÷ cost',fmt:v=>pct(v,0)},
+    {key:'turn_in',label:'Turn-in',fmt:v=>pct(v,0)},{key:'ret_gain',label:'Auction vs residual',fmt:v=>v==null?'—':(v>=0?'+':'')+pct(v,1)},{key:'ret_proc_avg',label:'Avg sale',fmt:usd},
+    {key:'repos',label:'Repos',fmt:num},{key:'repo_rate',label:'Repo rate (ann.)',fmt:v=>pct(v)},{key:'gcl',label:'Gross charge-offs (ann.)',fmt:v=>pct(v)}
+  ], rows, 'val');
+  const st=LS.state.filter(s=>s.repos_3m).sort((a,b)=>b.repos_3m-a.repos_3m).slice(0,15);
+  hbarChart(document.getElementById('c-lease-state'),st.map(s=>({label:s.st,v:s.repos_3m,color:ac,tip:[{label:'lease repos (3 mo)',value:num(s.repos_3m)},{label:'active leases',value:num(s.n)}]})),{vfmt:num,labW:40});
+  const mk=LS.make.filter(m=>m.repos_3m).slice(0,12);
+  hbarChart(document.getElementById('c-lease-make'),mk.map(m=>({label:m.make,v:m.repos_3m,color:ac,tip:[{label:'lease repos (3 mo)',value:num(m.repos_3m)},{label:'active leases',value:num(m.n)}]})),{vfmt:num,labW:110});
+}
+
+function all(){ legends(); kpis(); holders(); trends(); issuers(); drill(); credit(); deals(); states(); vehicles(); leasesSection(); banks(); cus();
   document.getElementById('foot').textContent='Data: SEC EDGAR Form ABS-EE (Exhibit 102), FDIC Call Reports, NCUA 5300 Call Reports. Built '+D.generated.replace('T',' ')+' UTC.'; }
 document.getElementById('st-metric').addEventListener('change',states);
-all(); let rt; addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(()=>{holders();trends();drill();credit();deals();vehicles();banks();cus();},150);});
+all(); let rt; addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(()=>{holders();trends();drill();credit();deals();vehicles();leasesSection();banks();cus();},150);});
 matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change',all);
 new MutationObserver(all).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 })();
