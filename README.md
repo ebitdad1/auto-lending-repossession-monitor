@@ -1,4 +1,4 @@
-# Auto ABS Credit Monitor
+# Auto Lending & Repossession Monitor
 
 A dashboard of U.S. auto loan credit performance built only from official sources:
 

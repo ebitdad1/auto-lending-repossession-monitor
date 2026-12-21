@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Auto ABS Credit Monitor — loan-level data from SEC EDGAR</title>
-<meta name="claude:search" content="A dashboard of U.S. auto loan credit performance computed from Form ABS-EE loan-level filings on SEC EDGAR. It tracks delinquency, net losses, repossessions, auction recoveries, credit scores and new securitization deals by issuer, credit tier, state and vehicle make. Line charts, stacked bars, sortable tables and a state tile map on a light grey ground. Also known as an auto ABS performance tracker or subprime auto credit monitor.">
+<title>Auto Lending &amp; Repossession Monitor</title>
+<meta name="claude:search" content="A dashboard of U.S. auto lending and repossessions built from SEC EDGAR loan-level ABS filings, FDIC bank Call Reports and NCUA credit union Call Reports. It tracks delinquency, net losses, repossessions, auction recoveries, credit scores and new securitization deals by issuer, bank, credit union, state and vehicle make. Line charts, stacked bars, sortable tables and a state tile map on a light grey ground. Also known as an auto loan performance tracker, repo data dashboard or subprime auto credit monitor.">
 <style>
 .abs{color-scheme:light;--surface-0:#f6f6f4;--surface-1:#ffffff;--border:#e3e3df;--grid:#ececea;--text-primary:#191919;--text-secondary:#5f5f5c;--text-tertiary:#8a8a86;
  --s1:#257de0;--s2:#f47230;--s3:#00b894;--h-bank:#6a4ce2;--h-cu:#f2a600;--h-abs:#5f5f5c;--seq-lo:#e8f1fc;--seq-hi:#0f4a96;--accent:#1b64be;--up:#b3261e;--down:#0b7a1f;
@@ -19,6 +19,9 @@
 .abs h2{font-size:18px;margin:38px 0 4px;font-weight:620}
 .abs h3{font-size:14px;margin:0 0 2px;font-weight:600}
 .abs .sub{color:var(--text-secondary);margin:0 0 14px;max-width:820px}
+.abs .byline{color:var(--text-secondary);font-size:13px;margin:0 0 10px}
+.abs .updates{margin:0 0 6px;font-size:13px;color:var(--text-secondary);max-width:820px}
+.abs .updates b{color:var(--text-primary);font-weight:600}
 .abs .note{color:var(--text-tertiary);font-size:12px;margin-top:6px}
 .abs a{color:var(--accent)}
 .abs-nav{display:flex;gap:6px;flex-wrap:wrap;margin:16px 0 8px}
@@ -70,8 +73,10 @@
 <body>
 <div class="abs"><div class="abs-wrap">
 <header>
-  <h1>Auto ABS Credit Monitor</h1>
+  <h1>Auto Lending &amp; Repossession Monitor</h1>
+  <p class="byline">By David Hutsell · © <span class="cy">2026</span> David Hutsell. All rights reserved.</p>
   <p class="sub">Delinquency, losses, repossessions, auction recoveries and credit scores for U.S. auto loans, from three official sources: every public auto securitization, computed loan by loan from SEC EDGAR filings; every bank's Call Report from the FDIC; and every credit union's Call Report from the NCUA. Nothing here comes from news or third-party data.</p>
+  <p class="updates"><b>Updates automatically.</b> New securitization filings are pulled from SEC EDGAR every morning, and bank and credit union figures are added each quarter as the FDIC and NCUA release them.</p>
   <div class="note" id="asof"></div>
   <nav class="abs-nav">
     <a href="#holders">Who holds the loans</a><a href="#trends">ABS trends</a><a href="#repos">Repossessions</a><a href="#recoveries">Recoveries</a><a href="#issuers">Issuers</a><a href="#drill">Issuer detail</a><a href="#credit">Credit scores</a><a href="#deals">New deals</a><a href="#states">States</a><a href="#vehicles">Vehicles</a><a href="#banks">Banks</a><a href="#cus">Credit unions</a><a href="#method">Method &amp; sources</a>
@@ -187,11 +192,13 @@
   <li><b>Not investment advice.</b> These are computed figures. Check them against each trust's 10-D servicer report before relying on them.</li>
 </ul></div>
 <div class="note" id="foot"></div>
+<p class="note" style="margin-top:14px">© <span class="cy">2026</span> David Hutsell. All rights reserved. The underlying figures are public data from the SEC, FDIC and NCUA; the analysis, calculations and presentation on this site are the author's.</p>
 </div></div>
 <div class="abs-tip" id="tip"></div>
 <script id="abs-data" type="application/json">__DATA__</script>
 <script>
 (async function(){
+document.querySelectorAll('.cy').forEach(e=>e.textContent=new Date().getFullYear());
 const emb = document.getElementById('abs-data').textContent.trim();
 let D;
 try { D = emb && emb !== '__DATA' + '__' ? JSON.parse(emb) : await (await fetch('data.json', {cache:'no-cache'})).json(); }
@@ -344,7 +351,7 @@ function kpis(){
   ];
   items.forEach(k=>{ const c=el('div',{class:'abs-card abs-kpi'}); c.appendChild(el('div',{class:'lab'},k.lab)); c.appendChild(el('div',{class:'val'},k.val));
     const cm=el('div',{class:'cmp'}); k.cmp.forEach(([a,b],i)=>{ if(i) cm.appendChild(document.createTextNode(' · ')); cm.appendChild(document.createTextNode(a+' ')); cm.appendChild(el('b',{},b)); }); c.appendChild(cm); host.appendChild(c); });
-  document.getElementById('asof').textContent = 'Latest month: '+monLong(L)+' (loan data as of month-end) · '+monLong(M[0])+'–'+monLong(L)+' history · built '+D.generated.replace('T',' ')+' UTC from SEC EDGAR';
+  document.getElementById('asof').textContent = 'Latest month: '+monLong(L)+' (loan data as of month-end) · '+monLong(M[0])+'–'+monLong(L)+' history · built '+D.generated.replace('T',' ')+' UTC';
 }
 
 function trends(){
@@ -532,7 +539,7 @@ function cus(){
 }
 
 function all(){ legends(); kpis(); holders(); trends(); issuers(); drill(); credit(); deals(); states(); vehicles(); banks(); cus();
-  document.getElementById('foot').textContent='Data: SEC EDGAR Form ABS-EE (Exhibit 102). Built '+D.generated.replace('T',' ')+' UTC.'; }
+  document.getElementById('foot').textContent='Data: SEC EDGAR Form ABS-EE (Exhibit 102), FDIC Call Reports, NCUA 5300 Call Reports. Built '+D.generated.replace('T',' ')+' UTC.'; }
 document.getElementById('st-metric').addEventListener('change',states);
 all(); let rt; addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(()=>{holders();trends();drill();credit();deals();vehicles();banks();cus();},150);});
 matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change',all);
