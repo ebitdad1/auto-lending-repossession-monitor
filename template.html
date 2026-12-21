@@ -60,6 +60,8 @@
 .abs select{max-width:100%;font:inherit;padding:5px 8px;border-radius:7px;border:1px solid var(--border);background:var(--surface-1);color:var(--text-primary)}
 .abs .seg-btn{font:inherit;font-size:13px;padding:4px 10px;border-radius:999px;border:1px solid var(--border);background:var(--surface-1);color:var(--text-secondary);cursor:pointer}
 .abs .seg-btn[aria-pressed=true]{background:var(--text-primary);color:var(--surface-1);border-color:var(--text-primary)}
+.abs-range{position:sticky;top:0;z-index:20;display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:8px 0;background:var(--surface-0);font-size:13px;color:var(--text-secondary)}
+.abs-range span{margin-right:4px}
 .abs .tiles{display:grid;grid-template-columns:repeat(12,1fr);gap:3px;max-width:640px}
 .abs .tile{aspect-ratio:1;border-radius:4px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:11px;font-weight:600;cursor:default;min-width:0}
 .abs .tile span{font-size:9.5px;font-weight:500;opacity:.85}
@@ -83,6 +85,7 @@
   </nav>
 </header>
 
+<div class="abs-range" id="range-bar"><span>Chart time range</span></div>
 <section id="kpis" class="abs-kpis"><div class="abs-card abs-kpi"><div class="lab">Loading data from the latest EDGAR build…</div></div></section>
 
 <h2 id="holders">Who holds auto loans</h2>
@@ -93,7 +96,7 @@
 </div>
 
 <h2 id="trends">Delinquency and losses</h2>
-<p class="sub">Share of outstanding pool balance at least 60 days past due, and annualized net loss (charge-offs less recoveries, × 12, over beginning balance). Each line is the balance-weighted total of all trusts in that credit tier.</p>
+<p class="sub">Share of outstanding pool balance at least 60 days past due, and annualized net loss (charge-offs less recoveries, × 12, over beginning balance). Each line is the balance-weighted total of all trusts in that credit tier. Loan-level filings began in 2017, and at first only trusts created after the SEC rule took effect (November 2016) filed them, so 2017–2018 totals cover fewer trusts; rates are still comparable.</p>
 <div class="abs-grid">
   <div class="abs-card" id="c-dq60"><h3>60+ day delinquency, % of balance</h3><div class="legend" data-leg="seg"></div><div class="chart"></div></div>
   <div class="abs-card" id="c-netloss"><h3>Annualized net loss rate</h3><div class="legend" data-leg="seg"></div><div class="chart"></div></div>
@@ -182,10 +185,11 @@
   <div class="abs-card" id="c-bank-pd"><h3>Bank auto loans past due, % of balance</h3><div class="legend" id="leg-bank-pd"></div><div class="chart"></div></div>
   <div class="abs-card" id="c-bank-nco"><h3>Bank auto net charge-off rate, annualized</h3><div class="chart"></div></div>
 </div>
+<div id="bank-hist" style="margin-top:14px"></div>
 <div class="abs-card" style="margin-top:14px">
   <div class="abs-controls" style="margin-top:0"><label style="display:flex;gap:8px;align-items:center;max-width:100%">Find a bank <input id="bank-q" type="search" placeholder="Name or state" style="font:inherit;padding:5px 8px;border-radius:7px;border:1px solid var(--border);background:var(--surface-1);color:var(--text-primary);min-width:0;flex:1"></label><span class="note" id="bank-count" style="margin:0"></span></div>
   <div class="tscroll"><table id="t-banks"></table></div>
-  <div class="note">Banks with at least $1 million in auto loans. Trend line = auto loans over the last 8 quarters (largest 50 banks). Names link to the FDIC's BankFind page for the bank.</div>
+  <div class="note">Banks with at least $1 million in auto loans. Trend line = auto loans over the last 8 quarters (largest 50 banks). Names link to the FDIC's BankFind page; "Chart" shows the bank's auto lending since 2011.</div>
 </div>
 
 <h2 id="cus">Credit unions</h2>
@@ -199,7 +203,7 @@
   <li><b>Delinquency</b> = balance of active loans 31+/61+/91+ days past due, the same buckets servicers use in their 10-D reports (field <code>currentDelinquencyStatus</code>) ÷ ending pool balance. Servicers define "past due" slightly differently; each explains its definition in Exhibit 103.</li>
   <li><b>Losses.</b> Gross = sum of <code>chargedoffPrincipalAmount</code>. Recoveries = per loan, the larger of <code>recoveredAmount</code> and <code>repossessedProceedsAmount</code>. Some servicers repeat a loan's recovery in every later month; for them, only the month-over-month increase counts. Rates are monthly amounts × 12 ÷ beginning balance. Single-loan recoveries above $500,000 are treated as keying errors and dropped (example: CarMax Auto Owner Trust 2024-3, September 2026).</li>
   <li><b>Checked against servicer reports.</b> Santander Drive 2024-3, November 2026: beginning balance matches the 10-D to the cent; net loss $4.55M vs $4.68M reported; new repos 284 vs 312 "vehicles repossessed". CarMax shelves (CARMX, CMXS) fill the loss fields on a different basis than their 10-D. For example, CarMax 2024-1, October 2026: charge-offs $2.47M here vs $1.99M reported, so CarMax net-loss figures run high.</li>
-  <li><b>New repossessions</b> = loans with <code>repossessedIndicator</code> = true this month that weren't flagged in the same trust's prior-month filing. A trust's first month in the window gives no count.</li>
+  <li><b>New repossessions</b> = loans with <code>repossessedIndicator</code> = true this month that weren't flagged in the same trust's prior-month filing. A trust's first month gives no count. Months that are record-keeping artifacts, not repossessions, are left out for that trust: loan IDs renumbered (Drive Auto 2021-1 and 2021-2, July 2024), a one-month backlog dump, or an impossible rate (over 1% of a prime trust's loans in a month; Ally's filings for January–September 2020 show 3–4.5% a month against a usual 0.1%).</li>
   <li><b>Credit tiers</b> come from the issuer's shelf (e.g. AmeriCredit, Exeter and Santander Drive are subprime; CarMax Select, Exeter Select and World Omni Select are near-prime). Credit score = <code>obligorCreditScore</code> at origination, weighted by current balance. Commercial-bureau scores on business borrowers (Ford, Ally) are left out.</li>
   <li><b>Timing.</b> Trusts file 2–4 weeks after month-end, so the latest month fills in over a few weeks. Months with thin coverage at the edges of the window are left out. Amended filings (ABS-EE/A) replace originals.</li>
   <li><b>Vehicle leases.</b> ABS-EE Exhibit 102 for public auto lease trusts (Schedule AL Item 4). Codes from the SEC's lease schema: termination 1 = payoff (buyout), 2 = return, 3 = repossession, 4 = repurchase, 98 = other. Each lease's termination, sale and charge-off is counted once, in the first month it appears, by matching against the trust's earlier filings. A turned-in vehicle counts as sold in the first month its net proceeds reach half its residual value; smaller later amounts are post-sale collections. Values are securitization values (present value of remaining payments plus residual). BMW codes active leases with zero-balance code 99 ("unavailable"), which is treated as active. Lease trusts are kept out of the auto loan totals above.</li>
@@ -256,7 +260,7 @@ function lineChart(container, cfg){
   ticks.forEach(t=>{ g.appendChild(sv('line',{x1:m.l,x2:W-m.r,y1:Y(t),y2:Y(t)})); const tx=sv('text',{x:m.l-6,y:Y(t)+4,'text-anchor':'end'}); tx.textContent=cfg.yfmt(t); g.appendChild(tx); });
   const every = Math.ceil(xs.length/ Math.max(2, Math.floor((W-m.l-m.r)/60)));
   const XL=cfg.xl||monLab, XH=cfg.xh||monLong;
-  xs.forEach((x,i)=>{ if(i%every && i!==xs.length-1) return; const tx=sv('text',{x:X(i),y:H-6,'text-anchor':'middle'}); tx.textContent=XL(x); g.appendChild(tx); });
+  xs.forEach((x,i)=>{ const last=i===xs.length-1; if(!last && (i%every || i>xs.length-1-every*0.7)) return; const tx=sv('text',{x:X(i),y:H-6,'text-anchor':last?'end':'middle'}); tx.textContent=XL(x); g.appendChild(tx); });
   cfg.series.forEach(s=>{ let d='', pen=false; s.values.forEach((v,i)=>{ if(v==null){pen=false;return;} d+=(pen?'L':'M')+X(i).toFixed(1)+','+Y(v).toFixed(1); pen=true; });
     svg.appendChild(sv('path',{d, fill:'none', stroke:s.color, 'stroke-width':2, 'stroke-linejoin':'round','stroke-linecap':'round','stroke-dasharray':s.dash||''}));
     const li = s.values.map((v,i)=>v==null?-1:i).filter(i=>i>=0).pop();
@@ -288,7 +292,7 @@ function stackChart(container, cfg){
     const hit=sv('rect',{x:m.l+i*bw,y:m.t,width:bw,height:H-m.t-m.b,fill:'transparent'});
     hit.addEventListener('pointermove',e=>showTip(e,monLong(x)+(cfg.tipNote?cfg.tipNote(i):''),[...cfg.series.map(s=>({color:s.color,label:s.name,value:cfg.vfmt(s.values[i])})),{label:'total',value:cfg.vfmt(tot[i])}]));
     hit.addEventListener('pointerleave',hideTip); svg.appendChild(hit);
-    if(i%every===0||i===xs.length-1){ const tx=sv('text',{x:m.l+i*bw+bw/2,y:H-6,'text-anchor':'middle'}); tx.textContent=monLab(x); g.appendChild(tx);} });
+    const lastI=i===xs.length-1; if(lastI||(i%every===0 && i<=xs.length-1-every*0.7)){ const tx=sv('text',{x:lastI?m.l+(i+1)*bw:m.l+i*bw+bw/2,y:H-6,'text-anchor':lastI?'end':'middle'}); tx.textContent=(cfg.xl||monLab)(x); g.appendChild(tx);} });
   host.appendChild(svg);
 }
 // ---------- horizontal bars ----------
@@ -352,6 +356,17 @@ const lastOf = (seg,k) => { const a=segVals(seg,k); for(let i=a.length-1;i>=0;i-
 const CMPI = Math.max(0, M.length-13); const CMPM = M[CMPI]; const prevYear = (seg,k) => segVals(seg,k)[CMPI];
 
 const HOLD=[['Banks','--h-bank'],['Credit unions','--h-cu'],['Public ABS','--h-abs']];
+let RANGE='5Y';
+const tnum = x => x.includes('Q') ? (+x.slice(0,4)) + (+x.slice(6))/4 : (+x.slice(0,4)) + (+x.slice(5,7))/12;
+function R(xs, series){ if(RANGE==='All'||!xs.length) return {x:xs, series};
+  const yrs={'1Y':1,'5Y':5,'10Y':10}[RANGE]; const L=tnum(xs[xs.length-1]); let i=xs.findIndex(x=>tnum(x)>L-yrs+1e-6); i=Math.max(0,i);
+  return {x:xs.slice(i), series:series.map(s=>({...s, values:s.values.slice(i)}))}; }
+function rangeBar(){ const bar=document.getElementById('range-bar'); [...bar.querySelectorAll('button')].forEach(b=>b.remove());
+  ['1Y','5Y','10Y','All'].forEach(r=>{ const b=el('button',{class:'seg-btn','aria-pressed':String(r===RANGE)},r); b.addEventListener('click',()=>{ RANGE=r; rangeBar(); redraw(); }); bar.appendChild(b); }); }
+const AL = D.abs_long;
+const LM = AL ? AL.months : M;
+const longSeg = k => AL ? SEGS.filter(s=>AL.segments[s]).map(s=>({name:s,color:segColor(s),values:AL.segments[s][k]})) : segSeries(k);
+
 function legends(){ document.querySelectorAll('[data-leg=holder]').forEach(L=>{ L.replaceChildren(); HOLD.filter(([n])=>n!=='Credit unions'||D.cus).forEach(([n,v])=>{ const sp=el('span'); const i=el('i'); i.style.background=css(v); sp.appendChild(i); sp.appendChild(document.createTextNode(n)); L.appendChild(sp); }); });
   document.querySelectorAll('[data-leg]:not([data-leg=holder])').forEach(L=>{ L.replaceChildren(); SEGS.filter(s=>D.segments[s]).forEach(s=>{ const sp=el('span'); const i=el('i',{class:L.dataset.leg==='segbox'?'box':''}); i.style.background=segColor(s); sp.appendChild(i); sp.appendChild(document.createTextNode(s)); L.appendChild(sp); }); }); }
 
@@ -372,16 +387,17 @@ function kpis(){
 
 function trends(){
   const p1=v=>pct(v,1), p2=v=>pct(v,2);
-  lineChart(document.getElementById('c-dq60'),{x:M,series:segSeries('dq60'),yfmt:p1,vfmt:p2,endLabels:false});
-  lineChart(document.getElementById('c-netloss'),{x:M,series:segSeries('net_loss'),yfmt:p1,vfmt:p2});
-  lineChart(document.getElementById('c-dq30'),{x:M,series:segSeries('dq30'),yfmt:p1,vfmt:p2});
-  lineChart(document.getElementById('c-gross'),{x:M,series:segSeries('gross_loss'),yfmt:p1,vfmt:p2});
-  const r0 = Math.max(0, segVals('All','new_repos').findIndex(v=>v!=null)); const RM = M.slice(r0);
-  stackChart(document.getElementById('c-repos'),{x:RM,series:segSeries('new_repos').map(s=>({...s,values:s.values.slice(r0).map(v=>v??0)})),yfmt:v=>v>=1000?(v/1000)+'k':v,vfmt:num});
-  lineChart(document.getElementById('c-reporate'),{x:RM,series:segSeries('repo_rate').map(s=>({...s,values:s.values.slice(r0)})),yfmt:p1,vfmt:p2});
-  lineChart(document.getElementById('c-recov'),{x:M,series:segSeries('recovery_3m'),yfmt:v=>pct(v,0),vfmt:v=>pct(v,1),zero:true});
-  lineChart(document.getElementById('c-proceeds'),{x:M,series:segSeries('avg_proceeds'),yfmt:v=>'$'+(v/1000).toFixed(0)+'k',vfmt:usd,zero:false});
-  lineChart(document.getElementById('c-fico'),{x:M,series:segSeries('fico'),yfmt:v=>Math.round(v),vfmt:v=>v==null?'—':Math.round(v),zero:false});
+  lineChart(document.getElementById('c-dq60'),{...R(LM,longSeg('dq60')),yfmt:p1,vfmt:p2});
+  lineChart(document.getElementById('c-netloss'),{...R(LM,longSeg('net_loss')),yfmt:p1,vfmt:p2});
+  lineChart(document.getElementById('c-dq30'),{...R(LM,longSeg('dq30')),yfmt:p1,vfmt:p2});
+  lineChart(document.getElementById('c-gross'),{...R(LM,longSeg('gross_loss')),yfmt:p1,vfmt:p2});
+  const nr=longSeg('new_repos'); const r0=Math.max(0,(AL?AL.segments.All.new_repos:segVals('All','new_repos')).findIndex(v=>v!=null));
+  const RP=R(LM.slice(r0), nr.map(s=>({...s,values:s.values.slice(r0)})));
+  stackChart(document.getElementById('c-repos'),{x:RP.x,series:RP.series.map(s=>({...s,values:s.values.map(v=>v??0)})),yfmt:v=>v>=1000?(v/1000)+'k':v,vfmt:num});
+  lineChart(document.getElementById('c-reporate'),{...R(LM,longSeg('repo_rate')),yfmt:p1,vfmt:p2});
+  lineChart(document.getElementById('c-recov'),{...R(LM,longSeg('recovery_3m')),yfmt:v=>pct(v,0),vfmt:v=>pct(v,1),zero:true});
+  lineChart(document.getElementById('c-proceeds'),{...R(LM,longSeg('avg_proceeds')),yfmt:v=>'$'+(v/1000).toFixed(0)+'k',vfmt:usd,zero:false});
+  lineChart(document.getElementById('c-fico'),{...R(LM,longSeg('fico')),yfmt:v=>Math.round(v),vfmt:v=>v==null?'—':Math.round(v),zero:false});
 }
 
 let issSeg='All';
@@ -405,13 +421,16 @@ function issuers(){
 function drill(){
   const pick=document.getElementById('iss-pick'); if(!pick.options.length){ D.issuers.forEach(i=>pick.appendChild(el('option',{value:i.name},i.name+' — '+i.seg))); pick.addEventListener('change',drill); const sd=D.issuers.find(i=>/SDART/.test(i.name)); if(sd) pick.value=sd.name; }
   const I=D.issuers.find(i=>i.name===pick.value); const grid=document.getElementById('drill-grid'); grid.replaceChildren();
-  const segS=D.segments[I.seg]||[]; const ic=css('--text-primary'), sc=segColor(I.seg); const cards=[];
-  [['dq60','60+ day delinquency',v=>pct(v,1),v=>pct(v,2)],['net_loss','Annualized net loss',v=>pct(v,1),v=>pct(v,2)],['repo_rate','Annualized repo rate',v=>pct(v,1),v=>pct(v,2)],['recovery_3m','Recovery rate (3-month)',v=>pct(v,0),v=>pct(v,1)],['avg_proceeds','Avg net proceeds per vehicle sold',v=>'$'+(v/1000).toFixed(0)+'k',usd],['fico','Avg credit score (outstanding)',v=>Math.round(v),v=>v==null?'—':Math.round(v)]].forEach(([k,t,yf,vf],i)=>{
+  const ic=css('--text-primary'), sc=segColor(I.seg); const cards=[];
+  const iv = k => AL && AL.issuers[I.name] ? AL.issuers[I.name][k] : I.series.map(r=>r?r[k]:null);
+  const sv2 = k => AL && AL.segments[I.seg] ? AL.segments[I.seg][k] : (D.segments[I.seg]||[]).map(r=>r?r[k]:null);
+  const xs = AL && AL.issuers[I.name] ? LM : M;
+  [['dq60','60+ day delinquency',v=>pct(v,1),v=>pct(v,2)],['net_loss','Annualized net loss',v=>pct(v,1),v=>pct(v,2)],['repo_rate','Annualized repo rate',v=>pct(v,1),v=>pct(v,2)],['recovery_3m','Recovery rate (3-month)',v=>pct(v,0),v=>pct(v,1)],['avg_proceeds','Avg net proceeds per vehicle sold',v=>'$'+(v/1000).toFixed(0)+'k',usd],['fico','Avg credit score (outstanding)',v=>Math.round(v),v=>v==null?'—':Math.round(v)]].forEach(([k,t,yf,vf])=>{
     const c=el('div',{class:'abs-card',id:'drill-'+k}); c.appendChild(el('h3',{},t)); const lg=el('div',{class:'legend'});
-    [[I.name.replace(/ \(.*\)/,''),ic,''],[I.seg+' average',sc,'5 4']].forEach(([n,col,dash])=>{ const sp=el('span'); const ii=el('i'); ii.style.background=col; sp.appendChild(ii); sp.appendChild(document.createTextNode(n)); lg.appendChild(sp); });
+    [[I.name.replace(/ \(.*\)/,''),ic],[I.seg+' average',sc]].forEach(([n,col])=>{ const sp=el('span'); const ii=el('i'); ii.style.background=col; sp.appendChild(ii); sp.appendChild(document.createTextNode(n)); lg.appendChild(sp); });
     c.appendChild(lg); c.appendChild(el('div',{class:'chart'})); grid.appendChild(c); cards.push([c,k,yf,vf]); });
   cards.forEach(([c,k,yf,vf])=>{
-    lineChart(c,{x:M,height:180,series:[{name:I.name.replace(/ \(.*\)/,''),color:ic,values:I.series.map(r=>r?r[k]:null)},{name:I.seg+' avg',color:sc,dash:'5 4',values:segS.map(r=>r?r[k]:null)}],yfmt:yf,vfmt:vf,zero:k==='fico'||k==='avg_proceeds'?false:true});
+    lineChart(c,{...R(xs,[{name:I.name.replace(/ \(.*\)/,''),color:ic,values:iv(k)},{name:I.seg+' avg',color:sc,dash:'5 4',values:sv2(k)}]),height:180,yfmt:yf,vfmt:vf,zero:k==='fico'||k==='avg_proceeds'?false:true});
   });
   const f=document.getElementById('drill-files'); f.replaceChildren(); const ul=el('div');
   I.filings.forEach(x=>{ const d=el('div',{style:'padding:3px 0;font-size:13px'}); d.appendChild(safeLink(x.url,x.trust)); d.appendChild(document.createTextNode(' — filed '+x.filed)); ul.appendChild(d); }); f.appendChild(ul);
@@ -464,22 +483,25 @@ function vehicles(){
 
 const qLab = q => "Q"+q.slice(6)+" '"+q.slice(2,4), qLong = q => q.slice(5)+' '+q.slice(0,4);
 function absByQuarter(quarters){
-  const A=D.segments.All||[]; const byM={}; M.forEach((m,i)=>byM[m]=A[i]);
+  const A=AL?AL.segments.All:null; const byM={};
+  if(A) LM.forEach((m,i)=>byM[m]={bal:A.bal[i],net_loss:A.net_loss[i]}); else M.forEach((m,i)=>byM[m]=(D.segments.All||[])[i]);
   return quarters.map(q=>{ const y=q.slice(0,4), qq=+q.slice(6); const ms=[1,2,3].map(k=>y+'-'+String((qq-1)*3+k).padStart(2,'0'));
     const end=byM[ms[2]]; const nl=ms.map(m=>byM[m]&&byM[m].net_loss).filter(v=>v!=null);
     return {bal:end?end.bal:null, nco: nl.length===3? nl.reduce((a,b)=>a+b,0)/3 : null}; });
 }
 function holders(){
   const B=D.banks, C=D.cus; if(!B) return;
-  const qs=[...new Set([...(B?B.quarters:[]),...(C?C.quarters:[])])].sort();
-  const bq=q=>B.trend[B.quarters.indexOf(q)], cq=q=>C&&C.quarters.includes(q)?C.trend[C.quarters.indexOf(q)]:null;
+  const bl=B.long||B.trend, cl=C?(C.long||C.trend):[];
+  const qs=[...new Set([...bl.map(t=>t.q),...cl.map(t=>t.q)])].sort();
+  const bq=Object.fromEntries(bl.map(t=>[t.q,t])), cq=Object.fromEntries(cl.map(t=>[t.q,t]));
   const ab=absByQuarter(qs);
-  const ser=(k,absk)=>[{name:'Banks',color:css('--h-bank'),values:qs.map(q=>bq(q)?bq(q)[k]:null)},
-    ...(C?[{name:'Credit unions',color:css('--h-cu'),values:qs.map(q=>cq(q)?cq(q)[k]:null)}]:[]),
+  const ser=(k,absk)=>[{name:'Banks',color:css('--h-bank'),values:qs.map(q=>bq[q]?bq[q][k]:null)},
+    ...(C?[{name:'Credit unions',color:css('--h-cu'),values:qs.map(q=>cq[q]?cq[q][k]:null)}]:[]),
     {name:'Public ABS',color:css('--h-abs'),dash:'5 4',values:ab.map(a=>a[absk])}];
-  lineChart(document.getElementById('c-hold-bal'),{x:qs,xl:qLab,xh:qLong,series:ser('bal','bal'),yfmt:v=>'$'+Math.round(v/1e9)+'B',vfmt:bn,endLabels:true});
-  lineChart(document.getElementById('c-hold-nco'),{x:qs,xl:qLab,xh:qLong,series:ser('nco','nco'),yfmt:v=>pct(v,1),vfmt:v=>pct(v,2),endLabels:true});
+  lineChart(document.getElementById('c-hold-bal'),{...R(qs,ser('bal','bal')),xl:qLab,xh:qLong,yfmt:v=>'$'+Math.round(v/1e9)+'B',vfmt:bn,endLabels:true});
+  lineChart(document.getElementById('c-hold-nco'),{...R(qs,ser('nco','nco')),xl:qLab,xh:qLong,yfmt:v=>pct(v,1),vfmt:v=>pct(v,2),endLabels:true});
 }
+
 function kpiRow(host, items){ host.replaceChildren(); items.forEach(k=>{ const c=el('div',{class:'abs-card abs-kpi'}); c.appendChild(el('div',{class:'lab'},k.lab)); c.appendChild(el('div',{class:'val'},k.val));
   const cm=el('div',{class:'cmp'}); (k.cmp||[]).forEach(([a,b],i)=>{ if(i) cm.appendChild(document.createTextNode(' · ')); cm.appendChild(document.createTextNode(a+' ')); cm.appendChild(el('b',{},b)); }); c.appendChild(cm); host.appendChild(c); }); }
 function spark(td, vals, color){ const v=(vals||[]).map(x=>x==null?null:x); const ok=v.filter(x=>x!=null); if(ok.length<2){ td.textContent=''; return; }
@@ -498,13 +520,15 @@ function banks(){
   ]);
   const bc=css('--h-bank'); const lg=document.getElementById('leg-bank-pd'); lg.replaceChildren();
   [['30–89 days past due',''],['Nonaccrual + 90+ days','dash']].forEach(([n,d])=>{ const sp=el('span'); const i=el('i'); i.style.background=d?'repeating-linear-gradient(90deg,'+bc+' 0 5px,transparent 5px 9px)':bc; sp.appendChild(i); sp.appendChild(document.createTextNode(n)); lg.appendChild(sp); });
-  lineChart(document.getElementById('c-bank-pd'),{x:B.quarters,xl:qLab,xh:qLong,series:[{name:'30–89 days',color:bc,values:T.map(t=>t.p30)},{name:'Nonaccrual + 90+',color:bc,dash:'5 4',values:T.map(t=>t.nonaccrual+t.p90)}],yfmt:v=>pct(v,1),vfmt:v=>pct(v,2)});
-  lineChart(document.getElementById('c-bank-nco'),{x:B.quarters,xl:qLab,xh:qLong,series:[{name:'Net charge-offs',color:bc,values:T.map(t=>t.nco)}],yfmt:v=>pct(v,1),vfmt:v=>pct(v,2)});
+  const BL=B.long||T, BQ=BL.map(t=>t.q);
+  lineChart(document.getElementById('c-bank-pd'),{...R(BQ,[{name:'30–89 days',color:bc,values:BL.map(t=>t.p30)},{name:'Nonaccrual + 90+',color:bc,dash:'5 4',values:BL.map(t=>t.nonaccrual+t.p90)}]),xl:qLab,xh:qLong,yfmt:v=>pct(v,1),vfmt:v=>pct(v,2)});
+  lineChart(document.getElementById('c-bank-nco'),{...R(BQ,[{name:'Net charge-offs',color:bc,values:BL.map(t=>t.nco)}]),xl:qLab,xh:qLong,yfmt:v=>pct(v,1),vfmt:v=>pct(v,2)});
   const qbox=document.getElementById('bank-q');
   const draw=()=>{ const q=qbox.value.trim().toLowerCase(); const rows=B.rows.filter(r=>!q||r.name.toLowerCase().includes(q)||r.st.toLowerCase().includes(q));
     document.getElementById('bank-count').textContent=(rows.length>150?'Showing 150 of '+num(rows.length):num(rows.length))+' banks';
     table(document.getElementById('t-banks'),[
       {key:'name',label:'Bank',l:true,render:(td,r)=>{ const a=el('a',{target:'_blank',rel:'noopener'},r.name); a.href='https://banks.data.fdic.gov/bankfind-suite/bankfind/details/'+encodeURIComponent(r.cert); td.appendChild(a); }},
+      {key:'since',label:'History',l:true,render:(td,r)=>{ const b=el('button',{class:'seg-btn',style:'padding:1px 8px;font-size:12px'},'Chart'); b.addEventListener('click',()=>loadHist('bank',r.cert,r.name)); td.appendChild(b); }},
       {key:'st',label:'State',l:true},{key:'bal',label:'Auto loans',fmt:bn},{key:'yoy',label:'1-yr change',fmt:chg},
       {key:'p30',label:'30–89 PD',fmt:v=>pct(v)},{key:'nonaccrual',label:'Nonaccrual',fmt:v=>pct(v)},{key:'p90',label:'90+ PD',fmt:v=>pct(v)},
       {key:'nco',label:'Net c/o (ann.)',fmt:v=>pct(v)},{key:'share',label:'% of assets',fmt:v=>pct(v,1)},{key:'spark',label:'Trend',render:(td,r)=>spark(td,r.spark)}
@@ -524,10 +548,11 @@ function cus(){
       <div class="abs-card" id="c-cu-mix"><h3>New vs used vehicle loans outstanding</h3><div class="legend" id="leg-cu-mix"></div><div class="chart"></div></div>
       <div class="abs-card" id="c-cu-repo"><h3>Repossessed vehicles held by credit unions, book value</h3><div class="chart"></div><div class="note">Account AS0024, "consumer vehicle foreclosed and repossessed assets": vehicles taken back and not yet sold, at quarter-end.</div></div>
     </div>
+    <div id="cu-hist" style="margin-top:14px"></div>
     <div class="abs-card" style="margin-top:14px">
       <div class="abs-controls" style="margin-top:0"><label style="display:flex;gap:8px;align-items:center;max-width:100%">Find a credit union <input id="cu-q" type="search" placeholder="Name or state (e.g. FL)" style="font:inherit;padding:5px 8px;border-radius:7px;border:1px solid var(--border);background:var(--surface-1);color:var(--text-primary);min-width:0;flex:1"></label><span class="note" id="cu-count" style="margin:0"></span></div>
       <div class="tscroll"><table id="t-cus"></table></div>
-      <div class="note">Credit unions with at least $1 million in vehicle loans. "Indirect" = share of vehicle loans made through car dealers. Trend line = vehicle loans over 8 quarters (largest 50). Names are as NCUA lists them, which often leaves out "Credit Union".</div>
+      <div class="note">Credit unions with at least $1 million in vehicle loans. "Indirect" = share of vehicle loans made through car dealers. Trend line = vehicle loans over 8 quarters (largest 50). "Chart" shows the credit union's vehicle lending since 2011. Names are as NCUA lists them, which often leaves out "Credit Union".</div>
     </div>`; }
   kpiRow(document.getElementById('cu-kpis'),[
     {lab:'Credit union vehicle loans', val:bn(L1.bal), cmp:[['vs '+qLab(C.yago), chg(L1.bal/Y.bal-1)],['used', pct(L1.used/L1.bal,0)]]},
@@ -537,15 +562,16 @@ function cus(){
   ]);
   const leg=(id,items)=>{ const lg=document.getElementById(id); lg.replaceChildren(); items.forEach(([n,d])=>{ const sp=el('span'); const i=el('i'); i.style.background=d?'repeating-linear-gradient(90deg,'+cc+' 0 5px,transparent 5px 9px)':cc; sp.appendChild(i); sp.appendChild(document.createTextNode(n)); lg.appendChild(sp); }); };
   leg('leg-cu-pd',[['30–59 days',''],['60+ days','dash']]); leg('leg-cu-mix',[['Used',''],['New','dash']]);
-  lineChart(document.getElementById('c-cu-pd'),{x:C.quarters,xl:qLab,xh:qLong,series:[{name:'30–59 days',color:cc,values:T.map(t=>t.dq30)},{name:'60+ days',color:cc,dash:'5 4',values:T.map(t=>t.dq60)}],yfmt:v=>pct(v,1),vfmt:v=>pct(v,2)});
-  lineChart(document.getElementById('c-cu-nco'),{x:C.quarters,xl:qLab,xh:qLong,series:[{name:'Net charge-offs',color:cc,values:T.map(t=>t.nco)}],yfmt:v=>pct(v,1),vfmt:v=>pct(v,2)});
-  lineChart(document.getElementById('c-cu-mix'),{x:C.quarters,xl:qLab,xh:qLong,series:[{name:'Used',color:cc,values:T.map(t=>t.used)},{name:'New',color:cc,dash:'5 4',values:T.map(t=>t.new)}],yfmt:v=>'$'+Math.round(v/1e9)+'B',vfmt:bn});
-  lineChart(document.getElementById('c-cu-repo'),{x:C.quarters,xl:qLab,xh:qLong,series:[{name:'Repossessed vehicles held',color:cc,values:T.map(t=>t.repo_assets)}],yfmt:v=>'$'+Math.round(v/1e6)+'M',vfmt:bn,zero:false});
+  const CL=C.long||T, CQ=CL.map(t=>t.q);
+  lineChart(document.getElementById('c-cu-pd'),{...R(CQ,[{name:'30–59 days',color:cc,values:CL.map(t=>t.dq30)},{name:'60+ days',color:cc,dash:'5 4',values:CL.map(t=>t.dq60)}]),xl:qLab,xh:qLong,yfmt:v=>pct(v,1),vfmt:v=>pct(v,2)});
+  lineChart(document.getElementById('c-cu-nco'),{...R(CQ,[{name:'Net charge-offs',color:cc,values:CL.map(t=>t.nco)}]),xl:qLab,xh:qLong,yfmt:v=>pct(v,1),vfmt:v=>pct(v,2)});
+  lineChart(document.getElementById('c-cu-mix'),{...R(CQ,[{name:'Used',color:cc,values:CL.map(t=>t.used)},{name:'New',color:cc,dash:'5 4',values:CL.map(t=>t.new)}]),xl:qLab,xh:qLong,yfmt:v=>'$'+Math.round(v/1e9)+'B',vfmt:bn});
+  lineChart(document.getElementById('c-cu-repo'),{...R(CQ,[{name:'Repossessed vehicles held',color:cc,values:CL.map(t=>t.repo_assets)}]),xl:qLab,xh:qLong,yfmt:v=>'$'+Math.round(v/1e6)+'M',vfmt:bn,zero:false});
   const qbox=document.getElementById('cu-q');
   const draw=()=>{ const q=qbox.value.trim().toLowerCase(); const rows=C.rows.filter(r=>!q||r.name.toLowerCase().includes(q)||r.st.toLowerCase()===q||(q.length>2&&r.st.toLowerCase().includes(q)));
     document.getElementById('cu-count').textContent=(rows.length>150?'Showing 150 of '+num(rows.length):num(rows.length))+' credit unions';
     table(document.getElementById('t-cus'),[
-      {key:'name',label:'Credit union',l:true},{key:'st',label:'State',l:true},{key:'bal',label:'Vehicle loans',fmt:bn},{key:'yoy',label:'1-yr change',fmt:chg},
+      {key:'name',label:'Credit union',l:true},{key:'id',label:'History',l:true,render:(td,r)=>{ const b=el('button',{class:'seg-btn',style:'padding:1px 8px;font-size:12px'},'Chart'); b.addEventListener('click',()=>loadHist('cu',r.id,r.name)); td.appendChild(b); }},{key:'st',label:'State',l:true},{key:'bal',label:'Vehicle loans',fmt:bn},{key:'yoy',label:'1-yr change',fmt:chg},
       {key:'new_share',label:'New',fmt:v=>pct(v,0)},{key:'dq30',label:'30–59 DQ',fmt:v=>pct(v)},{key:'dq60',label:'60+ DQ',fmt:v=>pct(v)},
       {key:'nco',label:'Net c/o (ann.)',fmt:v=>pct(v)},{key:'indirect',label:'Indirect',fmt:v=>pct(v,0)},{key:'repo',label:'Repos held',fmt:v=>v?usd(v):'—'},
       {key:'spark',label:'Trend',render:(td,r)=>spark(td,r.spark,cc)}
@@ -564,12 +590,13 @@ function leasesSection(){
     {lab:'Auction vs residual, turned-in vehicles', val:(last.ret_gain>=0?'+':'')+pct(last.ret_gain,1), cmp:[[monLab(firstEv.ym), (firstEv.ret_gain>=0?'+':'')+pct(firstEv.ret_gain,1)],['avg sale', usd(last.ret_proc_avg)]]},
     {lab:'Lease repossessions, '+monLab(LS.latest), val:num(last.repos), cmp:[['annualized rate', pct(last.repo_rate)],['vehicles turned in', num(last.returns)]]},
   ]);
-  const vals=k=>A.map(r=>r?r[k]:null);
-  lineChart(document.getElementById('c-lease-gain'),{x:M2,series:[{name:'vs residual',color:ac,values:vals('ret_gain')}],yfmt:v=>pct(v,0),vfmt:v=>v==null?'—':(v>=0?'+':'')+pct(v,1)});
-  lineChart(document.getElementById('c-lease-turnin'),{x:M2,series:[{name:'Turn-in rate',color:ac,values:vals('turn_in')}],yfmt:v=>pct(v,0),vfmt:v=>pct(v,1)});
-  const r0=Math.max(0,A.findIndex(r=>r&&r.repos!=null));
-  vbarChart(document.getElementById('c-lease-repos'),A.slice(r0).map(r=>({label:monLab(r.ym),v:r.repos||0,color:ac,tip:[{label:'repossessions',value:num(r.repos)},{label:'annualized rate',value:pct(r.repo_rate)}]})),{yfmt:v=>num(v),vfmt:num,labGap:56});
-  lineChart(document.getElementById('c-lease-proc'),{x:M2,series:[{name:'Avg net sale price',color:ac,values:vals('ret_proc_avg')}],yfmt:v=>'$'+(v/1000).toFixed(1)+'k',vfmt:usd,zero:false});
+  const LL=AL&&AL.leases&&AL.leases.All, LMs=LL?AL.lease_months:M2;
+  const vals=k=>LL?LL[k]:A.map(r=>r?r[k]:null);
+  lineChart(document.getElementById('c-lease-gain'),{...R(LMs,[{name:'vs residual',color:ac,values:vals('ret_gain')}]),yfmt:v=>pct(v,0),vfmt:v=>v==null?'—':(v>=0?'+':'')+pct(v,1)});
+  lineChart(document.getElementById('c-lease-turnin'),{...R(LMs,[{name:'Turn-in rate',color:ac,values:vals('turn_in')}]),yfmt:v=>pct(v,0),vfmt:v=>pct(v,1)});
+  const rp=vals('repos'), rr=vals('repo_rate'); const r0=Math.max(0,rp.findIndex(v=>v!=null)); const RRp=R(LMs.slice(r0),[{name:'repos',values:rp.slice(r0)},{name:'rate',values:rr.slice(r0)}]);
+  stackChart(document.getElementById('c-lease-repos'),{x:RRp.x,series:[{name:'Lease repossessions',color:ac,values:RRp.series[0].values.map(v=>v??0)}],yfmt:v=>num(v),vfmt:num});
+  lineChart(document.getElementById('c-lease-proc'),{...R(LMs,[{name:'Avg net sale price',color:ac,values:vals('ret_proc_avg')}]),yfmt:v=>'$'+(v/1000).toFixed(1)+'k',vfmt:usd,zero:false});
   const rows=LS.shelves.map(s=>{ const r=s.series[s.series.length-1]||{}; return {name:s.name,trusts:s.trusts_latest,val:r.val,n:r.n,dq60:r.dq60,fico:r.fico,turn_in:r.turn_in,ret_gain:r.ret_gain,ret_proc_avg:r.ret_proc_avg,repos:r.repos,repo_rate:r.repo_rate,gcl:r.gross_credit_loss,resid:r.residual_pct}; });
   table(document.getElementById('t-lease'),[
     {key:'name',label:'Issuer',l:true},{key:'trusts',label:'Trusts',fmt:num},{key:'val',label:'Value',fmt:bn},{key:'n',label:'Leases',fmt:num},
@@ -583,10 +610,41 @@ function leasesSection(){
   hbarChart(document.getElementById('c-lease-make'),mk.map(m=>({label:m.make,v:m.repos_3m,color:ac,tip:[{label:'lease repos (3 mo)',value:num(m.repos_3m)},{label:'active leases',value:num(m.n)}]})),{vfmt:num,labW:110});
 }
 
-function all(){ legends(); kpis(); holders(); trends(); issuers(); drill(); credit(); deals(); states(); vehicles(); leasesSection(); banks(); cus();
+const HIST={bank:null,cu:null};
+async function loadHist(kind, id, name){
+  const host=document.getElementById(kind==='bank'?'bank-hist':'cu-hist'); host.replaceChildren();
+  const card=el('div',{class:'abs-card'}); host.appendChild(card); card.appendChild(el('div',{class:'note'},'Loading history…'));
+  try{ const r=await fetch('hist/'+kind+'/'+(parseInt(id,10)%64)+'.json'); if(!r.ok) throw new Error(r.status); const all=await r.json(); const h=all[String(id)]; if(!h) throw new Error('not found');
+    HIST[kind]={id,name,h}; drawHist(kind); host.scrollIntoView({behavior:'smooth',block:'start'}); }
+  catch(e){ card.replaceChildren(el('div',{class:'note'},'History isn\'t available for this '+(kind==='bank'?'bank':'credit union')+' here ('+e.message+').')); }
+}
+function drawHist(kind){
+  const st=HIST[kind]; if(!st) return; const {name,h}=st; const host=document.getElementById(kind==='bank'?'bank-hist':'cu-hist'); host.replaceChildren();
+  const col=css(kind==='bank'?'--h-bank':'--h-cu');
+  let qs=h.q; if(!qs){ qs=[]; let y=+h.q0.slice(0,4), q=+h.q0.slice(6); for(let i=0;i<h.bal.length;i++){ qs.push(y+'-Q'+q); q++; if(q>4){q=1;y++;} } }
+  host.style.scrollMarginTop='60px';
+  const head=el('div',{class:'abs-controls',style:'margin:0 0 8px;justify-content:space-between'}); head.appendChild(el('h3',{style:'margin:0;font-size:16px'},name+' — '+(kind==='bank'?'auto lending':'vehicle lending')+' history'));
+  const x=el('button',{class:'seg-btn'},'Close'); x.addEventListener('click',()=>{HIST[kind]=null; host.replaceChildren();}); head.appendChild(x); host.appendChild(head);
+  const grid=el('div',{class:'abs-grid'}); host.appendChild(grid);
+  const specs = kind==='bank'
+    ? [['Auto loans outstanding',[{name:'Auto loans',values:h.bal}],v=>bn(v),bn,true],
+       ['Past due, % of auto loans',[{name:'30–89 days',values:h.p30},{name:'Nonaccrual + 90+',dash:'5 4',values:h.nonaccrual.map((v,i)=>v==null?null:v+(h.p90[i]||0))}],v=>pct(v,1),v=>pct(v,2)],
+       ['Net charge-off rate, annualized',[{name:'Net charge-offs',values:h.nco}],v=>pct(v,1),v=>pct(v,2)]]
+    : [['Vehicle loans outstanding',[{name:'Vehicle loans',values:h.bal}],v=>bn(v),bn,true],
+       ['Delinquent, % of vehicle loans',[{name:'30–59 days',values:h.dq30},{name:'60+ days',dash:'5 4',values:h.dq60}],v=>pct(v,1),v=>pct(v,2)],
+       ['Net charge-off rate, annualized',[{name:'Net charge-offs',values:h.nco}],v=>pct(v,1),v=>pct(v,2)]];
+  const cards=specs.map(([t,ser])=>{ const c=el('div',{class:'abs-card'}); c.appendChild(el('h3',{},t));
+    if(ser.length>1){ const lg=el('div',{class:'legend'}); ser.forEach(s=>{ const sp=el('span'); const i=el('i'); i.style.background=s.dash?'repeating-linear-gradient(90deg,'+col+' 0 5px,transparent 5px 9px)':col; sp.appendChild(i); sp.appendChild(document.createTextNode(s.name)); lg.appendChild(sp); }); c.appendChild(lg); }
+    c.appendChild(el('div',{class:'chart'})); grid.appendChild(c); return c; });
+  specs.forEach(([t,ser,yf,vf,bal],i)=>lineChart(cards[i],{...R(qs,ser.map(s=>({...s,color:col}))),xl:qLab,xh:qLong,height:180,yfmt:bal?(v=>'$'+(v>=1e9?(v/1e9).toFixed(1)+'B':Math.round(v/1e6)+'M')):yf,vfmt:vf}));
+  host.appendChild(el('div',{class:'note'},'Quarterly, from '+(kind==='bank'?'FDIC Call Reports since Q1 2011':'NCUA 5300 Call Reports since Q1 2011 (delinquency and charge-offs from late 2013)')+'. Time range follows the buttons at the top.'));
+}
+function redraw(){ holders(); trends(); drill(); leasesSection(); banks(); cus(); drawHist('bank'); drawHist('cu'); }
+
+function all(){ rangeBar(); legends(); kpis(); holders(); trends(); issuers(); drill(); credit(); deals(); states(); vehicles(); leasesSection(); banks(); cus();
   document.getElementById('foot').textContent='Data: SEC EDGAR Form ABS-EE (Exhibit 102), FDIC Call Reports, NCUA 5300 Call Reports. Built '+D.generated.replace('T',' ')+' UTC.'; }
 document.getElementById('st-metric').addEventListener('change',states);
-all(); let rt; addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(()=>{holders();trends();drill();credit();deals();vehicles();leasesSection();banks();cus();},150);});
+all(); let rt; addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(()=>{redraw();credit();deals();vehicles();},150);});
 matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change',all);
 new MutationObserver(all).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 })();

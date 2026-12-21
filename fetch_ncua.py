@@ -16,12 +16,22 @@ Accounts used (5300 Call Report):
   010            total assets                                           (FS220)
 Federally insured credit unions only (CU_TYPE 1 federal, 2 federally insured state), matching NCUA's published totals.
 
-Usage: python fetch_ncua.py data/ncua_summary.json [--quarters 8] [--cache data/ncua]
+Usage: python fetch_ncua.py data/ncua_summary.json [--since 2011-03] [--cache data/ncua] [--hist data/hist/cu]
 """
 import csv, io, json, os, re, sys, time, zipfile, datetime, argparse, urllib.request
 from collections import defaultdict
 
 BASE = "https://ncua.gov/files/publications/analysis/call-report-data-{y}-{m:02d}.zip"
+INDEX = "https://ncua.gov/analysis/credit-union-corporate-call-report-data/quarterly-data"
+
+def file_index():
+    """Quarter ("2013-12") -> zip URL, read from NCUA's quarterly-data page (older files use other names)."""
+    html = get(INDEX).decode("utf-8", "replace"); out = {}
+    for href in re.findall(r'href="([^"]+\.zip)"', html, re.I):
+        m = re.search(r"(\d{4})-?(\d{2})\.zip$", href, re.I)
+        if m and m.group(2) in ("03", "06", "09", "12"):
+            out[f"{m.group(1)}-{m.group(2)}"] = href if href.startswith("http") else "https://ncua.gov" + href
+    return out
 WANT = {"FS220": ["ACCT_010", "ACCT_523", "ACCT_524", "ACCT_968"], "FS220A": ["ACCT_370", "ACCT_385"],
         "FS220B": ["ACCT_958"],
         "FS220I": ["ACCT_020C1", "ACCT_020C2", "ACCT_021C1", "ACCT_021C2", "ACCT_022C1", "ACCT_022C2",
@@ -58,16 +68,22 @@ def read_quarter(raw):
     cu = defaultdict(dict)
     with zf.open(names["FOICU.TXT"]) as fh:
         for r in csv.DictReader(io.TextIOWrapper(fh, "latin-1")):
-            r = {k.upper(): v for k, v in r.items()}
-            if r.get("CU_TYPE", "").strip() not in ("1", "2"): continue  # 3 = privately insured state CU, not in NCUA totals
+            r = {k.strip().strip('"').upper(): v for k, v in r.items() if k}
+            if (r.get("CU_TYPE") or "").strip() not in ("1", "2"): continue  # 3 = privately insured state CU, not in NCUA totals
             cu[r["CU_NUMBER"]].update(name=r.get("CU_NAME", "").strip(), st=r.get("STATE", "").strip(), city=r.get("CITY", "").strip())
-    for table, accts in WANT.items():
-        with zf.open(names[table + ".TXT"]) as fh:
+    wanted = {a for accts in WANT.values() for a in accts}
+    for uname, n in names.items():  # older files arrange accounts in other tables, so look in every FS220* table
+        if not (uname.startswith("FS220") and uname.endswith(".TXT")): continue
+        with zf.open(n) as fh:
+            head = [h.strip().strip('"').upper() for h in fh.readline().decode("latin-1").split(",")]
+        have = [a for a in head if a in wanted]
+        if not have: continue
+        with zf.open(n) as fh:
             for r in csv.DictReader(io.TextIOWrapper(fh, "latin-1")):
-                r = {k.upper(): v for k, v in r.items()}
-                if r["CU_NUMBER"] not in cu: continue
+                r = {k.strip().strip('"').upper(): v for k, v in r.items() if k}
+                if r.get("CU_NUMBER") not in cu: continue
                 d = cu[r["CU_NUMBER"]]
-                for a in accts: d[a] = num(r.get(a))
+                for a in have: d[a] = num(r.get(a))
     return cu
 
 def _r(x, n=5): return None if x is None else float(f"{x:.{n}g}")
@@ -83,20 +99,21 @@ def title(name):
 
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("out"); ap.add_argument("--quarters", type=int, default=8)
-    ap.add_argument("--cache", default="data/ncua"); a = ap.parse_args(); os.makedirs(a.cache, exist_ok=True)
+    ap.add_argument("--since", default="2011-03"); ap.add_argument("--cache", default="data/ncua")
+    ap.add_argument("--hist", default=None, help="folder for one long-history file per credit union")
+    a = ap.parse_args(); os.makedirs(a.cache, exist_ok=True)
+    idx = file_index()
+    want = sorted(k for k in idx if k >= a.since)
+    recent = set(want[-3:])  # newest files may still be revised
     data = {}
-    qb = quarters_back(a.quarters); recent = {f"{y}-{m:02d}" for y, m in qb[:3]}  # newest files may still be revised
-    for y, m in qb:
-        key = f"{y}-{m:02d}"; path = os.path.join(a.cache, key + ".json")
+    for key in want:
+        path = os.path.join(a.cache, key + ".json")
         if os.path.exists(path) and key not in recent:
-            data[key] = json.load(open(path))
-            if len(data) >= a.quarters + 1: break
-            continue
-        raw = get(BASE.format(y=y, m=m))
-        if raw is None: print(key, "not published yet"); continue
+            data[key] = json.load(open(path)); continue
+        raw = get(idx[key])
+        if raw is None: print(key, "missing"); continue
         cu = read_quarter(raw); json.dump(cu, open(path, "w")); data[key] = cu
         print(key, len(cu), "credit unions", flush=True)
-        if len(data) >= a.quarters + 1: break
     keys = sorted(data)
     show = keys[-a.quarters:]
 
@@ -104,11 +121,14 @@ def main():
     def prev_ytd(k):  # YTD figures reset each January
         y, m = k.split("-")
         if m == "03": return None
-        pk = f"{y}-{int(m)-3:02d}"; return data.get(pk)
+        return data.get(f"{y}-{int(m)-3:02d}")
+    def has(cu, acct): return any(acct in d for d in list(cu.values())[:50])
 
     trend = []; per_cu = defaultdict(dict)
-    for k in show:
-        cu = data[k]; P = prev_ytd(k); t = defaultdict(float); quarterly_ok = k.endswith("-03") or P is not None
+    for k in keys:
+        cu = data[k]; P = prev_ytd(k); t = defaultdict(float)
+        dq_ok = has(cu, "ACCT_020C1"); co_ok = has(cu, "ACCT_550C1") and (k.endswith("-03") or (P is not None and has(P, "ACCT_550C1")))
+        ind_ok = has(cu, "ACCT_IN0002"); repo_ok = has(cu, "ACCT_AS0024")
         for n, d in cu.items():
             bal = d.get("ACCT_385", 0) + d.get("ACCT_370", 0)
             if bal <= 0: continue
@@ -120,38 +140,50 @@ def main():
             t["n"] += 1; t["bal"] += bal; t["new"] += d.get("ACCT_385", 0); t["used"] += d.get("ACCT_370", 0)
             t["cnt"] += d.get("ACCT_958", 0) + d.get("ACCT_968", 0); t["dq30"] += dq30; t["dq60"] += dq60
             t["co"] += co; t["rec"] += rec; t["indirect"] += d.get("ACCT_IN0002", 0); t["repo"] += d.get("ACCT_AS0024", 0)
-            per_cu[n][k] = dict(bal=bal, new=d.get("ACCT_385", 0), dq30=dq30, dq60=dq60, co=co, rec=rec,
-                                indirect=d.get("ACCT_IN0002", 0), repo=d.get("ACCT_AS0024", 0), assets=d.get("ACCT_010", 0),
-                                rate_new=d.get("ACCT_523", 0), rate_used=d.get("ACCT_524", 0), qok=quarterly_ok,
-                                name=d.get("name", ""), st=d.get("st", ""), cnt=d.get("ACCT_958", 0) + d.get("ACCT_968", 0))
+            per_cu[n][k] = dict(bal=bal, new=d.get("ACCT_385", 0), dq30=dq30 if dq_ok else None, dq60=dq60 if dq_ok else None,
+                                co=co if co_ok else None, rec=rec if co_ok else None,
+                                indirect=d.get("ACCT_IN0002", 0) if ind_ok else None, repo=d.get("ACCT_AS0024", 0) if repo_ok else None,
+                                assets=d.get("ACCT_010", 0), rate_used=d.get("ACCT_524", 0), name=d.get("name", ""), st=d.get("st", ""))
         b = t["bal"]
         trend.append(dict(q=qlabel(k), cus=int(t["n"]), bal=b, new=t["new"], used=t["used"], loans=int(t["cnt"]),
-                          dq30=t["dq30"] / b, dq60=t["dq60"] / b,
-                          gco=t["co"] * 4 / b if quarterly_ok else None, nco=(t["co"] - t["rec"]) * 4 / b if quarterly_ok else None,
-                          recovery=t["rec"] / t["co"] if quarterly_ok and t["co"] else None,
-                          indirect=t["indirect"] / b, repo_assets=t["repo"]))
+                          dq30=t["dq30"] / b if dq_ok else None, dq60=t["dq60"] / b if dq_ok else None,
+                          gco=t["co"] * 4 / b if co_ok else None, nco=(t["co"] - t["rec"]) * 4 / b if co_ok else None,
+                          recovery=t["rec"] / t["co"] if co_ok and t["co"] else None,
+                          indirect=t["indirect"] / b if ind_ok else None, repo_assets=t["repo"] if repo_ok else None))
+    long = trend; trend = [x for x in long if x["q"] in {qlabel(k) for k in show}]
     last, yago = show[-1], show[-5] if len(show) >= 5 else show[0]
     rows = []
+    if a.hist: os.makedirs(a.hist, exist_ok=True)
     for n, per in per_cu.items():
         r = per.get(last)
         if not r or r["bal"] < 1_000_000: continue
         p = per.get(yago); b = r["bal"]
         rows.append(dict(id=n, name=title(r["name"]), st=r["st"], bal=_r(b), yoy=_r(b / p["bal"] - 1) if p and p["bal"] else None,
-                         new_share=_r(r["new"] / b), dq30=_r(r["dq30"] / b), dq60=_r(r["dq60"] / b),
-                         nco=_r((r["co"] - r["rec"]) * 4 / b) if r["qok"] else None, indirect=_r(r["indirect"] / b),
-                         repo=_r(r["repo"]), share=_r(b / r["assets"]) if r["assets"] else None,
+                         new_share=_r(r["new"] / b), dq30=_r(r["dq30"] / b) if r["dq30"] is not None else None,
+                         dq60=_r(r["dq60"] / b) if r["dq60"] is not None else None,
+                         nco=_r((r["co"] - r["rec"]) * 4 / b) if r["co"] is not None else None,
+                         indirect=_r(r["indirect"] / b) if r["indirect"] is not None else None,
+                         repo=_r(r["repo"]) if r["repo"] is not None else None, share=_r(b / r["assets"]) if r["assets"] else None,
                          rate_used=_r(r["rate_used"]), spark=[_r(per[k]["bal"], 4) if k in per else None for k in show]))
+        if a.hist:  # long history for this credit union, loaded by the page only when someone picks it
+            h = {"name": rows[-1]["name"], "q": [qlabel(k) for k in keys], "bal": [], "used": [], "dq30": [], "dq60": [], "nco": []}
+            for k in keys:
+                x = per.get(k); bb = x["bal"] if x else 0
+                h["bal"].append(_r(bb) if bb else None); h["used"].append(_r((bb - x["new"]) / bb, 3) if bb else None)
+                h["dq30"].append(_r(x["dq30"] / bb, 4) if bb and x["dq30"] is not None else None)
+                h["dq60"].append(_r(x["dq60"] / bb, 4) if bb and x["dq60"] is not None else None)
+                h["nco"].append(_r((x["co"] - x["rec"]) * 4 / bb, 4) if bb and x["co"] is not None else None)
+            json.dump(h, open(os.path.join(a.hist, f"{n}.json"), "w"), separators=(",", ":"))
     rows.sort(key=lambda x: -x["bal"])
     for i, x in enumerate(rows):
         if i >= 50: x["spark"] = None
     top10 = sum(r["bal"] for r in rows[:10]) / sum(r["bal"] for r in rows)
-    out = dict(source="https://ncua.gov/analysis/credit-union-corporate-call-report-data/quarterly-data",
-               quarters=[qlabel(k) for k in show], latest=qlabel(last), yago=qlabel(yago), trend=trend, rows=rows,
-               top10_share=top10, fetched=datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="minutes"))
+    out = dict(source=INDEX, quarters=[qlabel(k) for k in show], latest=qlabel(last), yago=qlabel(yago), trend=trend, long=long,
+               rows=rows, top10_share=top10, fetched=datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="minutes"))
     json.dump(out, open(a.out, "w"), separators=(",", ":"))
-    L = trend[-1]
-    print(f"{L['q']}: {L['cus']} CUs, auto ${L['bal']/1e9:.1f}B (new ${L['new']/1e9:.1f}B, used ${L['used']/1e9:.1f}B), "
-          f"30-59 {L['dq30']*100:.2f}%, 60+ {L['dq60']*100:.2f}%, NCO {L['nco']*100 if L['nco'] else 0:.2f}%, rows {len(rows)}")
+    for L in (long[0], long[-1]):
+        print(f"{L['q']}: {L['cus']} CUs, vehicle loans ${L['bal']/1e9:.1f}B (new ${L['new']/1e9:.1f}B, used ${L['used']/1e9:.1f}B), "
+              f"60+ {L['dq60'] and round(L['dq60']*100,2)}%, NCO {L['nco'] and round(L['nco']*100,2)}%, rows {len(rows)}")
 
 if __name__ == "__main__":
     main()

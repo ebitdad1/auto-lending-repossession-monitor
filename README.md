@@ -64,6 +64,12 @@ ever cleared, the next run simply rebuilds history (about 40 minutes).
 - **Banks:** FDIC field codes LNAUTO (RC-C 6.c), P3AUTO / P9AUTO / NAAUTO (RC-N), DRAUTOQ / CRAUTOQ (RI-B 5.b, quarter). Checked: Q4 2025 total $536.3B, the FDIC's published figure.
 - **Credit unions:** NCUA accounts 385/370 (new/used), 020C–023C (delinquency), 550C/551C (YTD charge-offs/recoveries), IN0002 (indirect), AS0024 (repossessed vehicles held). Federally insured only (CU_TYPE 1–2). Checked: Q3 2026 $495.4B, NCUA's published figure.
 
+## Long-term history
+
+- **Securitizations and leases (since 2017):** `history_abs.json` in the repository holds monthly totals for every issuer shelf, credit tier and lease shelf, built once from every ABS-EE filing since late 2016 by `hist_abs.py`. Each daily run recomputes the most recent months from the saved filings and keeps the older months from this file. The workflow then saves the updated file back to the repository ("Save updated history" step, which is why the workflow has `contents: write`). Don't delete this file: rebuilding it means re-downloading about 23,000 filings.
+- **Banks (since Q1 2011)** and **credit unions (since Q1 2011; delinquency and charge-offs from Q4 2013)** are rebuilt from the FDIC and NCUA on every run. Each bank and credit union also gets a long-history file, bundled into `site/hist/bank/*.json` and `site/hist/cu/*.json`. The page loads one only when someone clicks "Chart".
+- Loan-level ABS-EE filing began with trusts created after November 2016, so 2017–2018 totals cover fewer trusts than later years. Rates such as delinquency and losses are still comparable.
+
 ## Ideas for the next layer
 
 - Lease trusts (`absee/autolease` schema): residual losses and turn-ins.

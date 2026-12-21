@@ -1,6 +1,6 @@
 """Turn per-filing aggregates (data/agg/*.json) into one dashboard dataset (JSON).
 
-Usage: python build_data.py data/agg data/dashboard.json data/filings.csv
+Usage: python build_data.py data/agg data/dashboard.json data/filings.csv [history_abs.json]
 """
 import json, glob, re, sys, os
 from collections import defaultdict
@@ -33,6 +33,8 @@ ISSUERS = [
     (r"fifth third", "Fifth Third (FITAT)", "Prime"),
     (r"porsche", "Porsche (PFAST)", "Prime"),
     (r"harley", "Harley-Davidson (HDMOT)", "Motorcycle"),
+    (r"usaa", "USAA (USAOT)", "Prime"),
+    (r"california republic", "California Republic Bank (CRART)", "Prime"),
 ]
 def issuer_of(trust):
     t = trust.lower()
@@ -59,21 +61,21 @@ def prev_ym(s):
 def sec_url(f):
     d = os.path.dirname(f["path"]); return f"https://www.sec.gov/Archives/{d}/{f['acc'].replace('-', '')}/"
 
-def main(aggdir, out, filings_csv):
-    by = {}  # (cik, ym) -> latest filing
-    for fn in glob.glob(os.path.join(aggdir, "*.json")):
-        d = json.load(open(fn))
-        if "skip" in d or not d.get("meta"): continue
-        if d["meta"].get("kind") == "autolease": continue  # lease trusts are summarized in leases.py
-        name, seg = issuer_of(d["filing"]["trust"])
-        if not name: continue
-        p = ym(d["meta"]["period_end"])
-        if not p or d["totals"].get("n", 0) == 0: continue
-        d["issuer"], d["seg"], d["ym"] = name, seg, p
-        key = (d["filing"]["cik"], p)
-        if key not in by or d["filing"]["filed"] > by[key]["filing"]["filed"]: by[key] = d
+def main(aggdir, out, filings_csv, history="history_abs.json"):
+    # only the most recent ~16 months are loaded here; older months come from the long-history file (hist_abs.py)
+    import hist_abs
+    idx = hist_abs.index(aggdir, aggdir.rstrip("/") + "_index.json")
+    months_all = sorted({v[1] for v in idx.values() if v and v[1]})
+    cutoff = months_all[-17] if len(months_all) > 17 else months_all[0]
+    window_files = [os.path.join(aggdir, a + ".json") for a, v in idx.items() if v and v[1] and v[1] >= cutoff]
+    by = {}  # (cik, ym) -> (accession, filed, trust): metadata only; files are opened one trust at a time below
+    for acc, v in idx.items():
+        if not v or not v[1] or v[1] < cutoff or v[2] == "autolease": continue  # lease trusts are summarized in leases.py
+        cik, p, kind, trust, filed = v
+        if not issuer_of(trust)[0]: continue
+        if (cik, p) not in by or filed > by[(cik, p)][1]: by[(cik, p)] = (acc, filed, trust)
     trusts = defaultdict(dict)
-    for (cik, p), d in by.items(): trusts[cik][p] = d
+    for (cik, p), m in by.items(): trusts[cik][p] = m
 
     months = sorted({p for (_, p) in by})
     # keep months with broad coverage (drop thin partial months at the edges)
@@ -92,46 +94,43 @@ def main(aggdir, out, filings_csv):
     state_seg = defaultdict(lambda: defaultdict(float))
     trust_rows = []
     window3 = set(months[-3:])
-    # detect cumulative recovery reporting per issuer: same loan, same positive amount, consecutive months
-    votes = defaultdict(lambda: [0, 0])
-    for cik, per in trusts.items():
+    firsts = {}; flags = defaultdict(lambda: [0, 0])
+    for cik, meta in trusts.items():
+        # one trust at a time: load its window of filings, use them, let them go
+        per = {}
+        for p, (acc, filed, trust) in meta.items():
+            d = json.load(open(os.path.join(aggdir, acc + ".json")))
+            if d["totals"].get("n", 0) == 0: continue
+            d["issuer"], d["seg"] = issuer_of(trust); d["ym"] = p; per[p] = d
+        if not per: continue
+        fp = min(per); firsts[cik] = (fp, dict(totals=per[fp]["totals"], filing=per[fp]["filing"], issuer=per[fp]["issuer"], seg=per[fp]["seg"]))
+        # trust-level detection: servicers that repeat a loan's recovery (cumulative) or re-report old charge-offs
+        cum_v = rep_v = n_v = 0
         for p, d in per.items():
             prevd = per.get(prev_ym(p))
             if not prevd: continue
             prv = {r[0]: r[1] for r in prevd.get("rec", []) if r[1] > 0}
-            both = [(v, prv[a]) for a, v, _ in d.get("rec", []) if a in prv and v > 0]
+            both = [(v, prv[a_]) for a_, v, _ in d.get("rec", []) if a_ in prv and v > 0]
             if len(both) >= 5:
-                same = sum(1 for v, pv in both if abs(v - pv) < 0.01)
-                votes[d["issuer"]][0] += same / len(both) > 0.5; votes[d["issuer"]][1] += 1
-    cumulative = {I: v[0] > v[1] / 2 for I, v in votes.items()}
-    cv = defaultdict(lambda: [0, 0])
-    for cik, per in trusts.items():
-        for p, d in per.items():
-            prevd = per.get(prev_ym(p))
-            if not prevd or "co" not in d or "co" not in prevd or len(d["co"]) < 10: continue
-            pco = {a: v for a, v in prevd["co"]}
-            same = sum(1 for a, v in d["co"] if a in pco and abs(pco[a] - v) < 0.01)
-            cv[d["issuer"]][0] += same / len(d["co"]) > 0.05; cv[d["issuer"]][1] += 1
-    repeat_co = {I: v[0] > v[1] / 2 for I, v in cv.items()}
-    print("repeated charge-off reporters:", [I for I, c in repeat_co.items() if c])
-    print("cumulative recovery reporters:", [I for I, c in cumulative.items() if c])
-    for cik, per in trusts.items():
+                n_v += 1; cum_v += sum(1 for v, pv in both if abs(v - pv) < 0.01) / len(both) > 0.5
+            if "co" in d and "co" in prevd and len(d["co"]) >= 10:
+                pco = {a_: v for a_, v in prevd["co"]}
+                rep_v += sum(1 for a_, v in d["co"] if a_ in pco and abs(pco[a_] - v) < 0.01) / len(d["co"]) > 0.05
+        is_cum = bool(n_v and cum_v > n_v / 2); is_rep = bool(n_v and rep_v > n_v / 2)
+        repos = hist_abs.repo_counts(per, 0.04 if next(iter(per.values()))["seg"] == "Subprime" else 0.01)   # same guards as the long history
+        I0 = next(iter(per.values()))["issuer"]; flags[I0][0] += is_cum; flags[I0][1] += is_rep
         for p in sorted(per):
             if p not in months: continue
             d = per[p]; T = d["totals"]; I = d["issuer"]; S = d["seg"]
             iss_seg[I] = S
             prevd = per.get(prev_ym(p))
-            new_repos = None
-            if prevd:
-                prev_ids = {r[0] for r in prevd["repo"]}
-                new = [r for r in d["repo"] if r[0] not in prev_ids]
-                new_repos = len(new)
+            new_repos = len(repos[p]) if repos.get(p) is not None else None
             # recoveries: some servicers (e.g. CarMax) repeat a loan's recovery every month (cumulative);
             # for those, take the month-over-month increase per loan. Needs the prior month.
             rec_ok, rec_amt, sold_n, sold_amt = False, 0.0, 0, 0.0
             # data-quality guard: a single auto loan can't recover >$500k (e.g. CarMax 2024-3, Sep 2026 lists $54.5M on one loan)
             cur = {r[0]: (r[1], r[2]) for r in d.get("rec", []) if abs(r[1]) <= 500_000}
-            if cumulative.get(I):
+            if is_cum:
                 if prevd:
                     prv = {r[0]: (r[1], r[2]) for r in prevd.get("rec", []) if abs(r[1]) <= 500_000}
                     for a, (v, pr) in cur.items():
@@ -146,7 +145,7 @@ def main(aggdir, out, filings_csv):
             # charge-offs: some servicers (CarMax) keep re-reporting a charged-off loan's amount in later months.
             # Where detected, count only the change versus the same loan's prior-month amount.
             co_adj = T.get("gross_co", 0)
-            if repeat_co.get(I) and prevd and "co" in d and "co" in prevd:
+            if is_rep and prevd and "co" in d and "co" in prevd:
                 pco = {a: v for a, v in prevd["co"]}
                 co_adj = sum(v - pco.get(a, 0) for a, v in d["co"])
             T = dict(T, gross_co=co_adj)
@@ -176,10 +175,8 @@ def main(aggdir, out, filings_csv):
                                        fico=T["fico_w"] / T["fico_bal"] if T.get("fico_bal") else None,
                                        dq60=T.get("dq60_bal", 0) / T["end_bal"], url=sec_url(d["filing"]),
                                        filed=d["filing"]["filed"]))
-            if p in window3 and prevd and S != "Motorcycle":
-                prev_ids = {r[0] for r in prevd["repo"]}
-                for r in d["repo"]:
-                    if r[0] in prev_ids: continue
+            if p in window3 and repos.get(p) is not None and S != "Motorcycle":
+                for r in repos[p]:
                     state[r[1]]["new_repos_3m"] += 1; make[norm_make(r[2])]["new_repos_3m"] += 1
                     try: my = int(r[3])
                     except (TypeError, ValueError): my = None
@@ -215,10 +212,12 @@ def main(aggdir, out, filings_csv):
         first_seen[r["cik"]] = min(first_seen.get(r["cik"], "9999"), r["filed"])
     idx_start = min(first_seen.values())
     cutoff = (datetime.date.fromisoformat(idx_start) + datetime.timedelta(days=35)).isoformat()
+    print("trusts with cumulative recoveries / repeated charge-offs, by issuer:", {I: v for I, v in flags.items() if v[0] or v[1]})
     deals = []
-    for cik, per in trusts.items():
-        if first_seen.get(cik, "0000") <= cutoff: continue
-        first_p = min(per); d = per[first_p]
+    window_start = months[0]
+    for cik, (first_p, d) in firsts.items():
+        # a new deal: the trust's first-ever ABS-EE (EDGAR index) is inside this window
+        if first_seen.get(cik, "0000") <= cutoff or first_seen.get(cik, "0000")[:7] < window_start: continue
         T = d["totals"]
         deals.append(dict(trust=d["filing"]["trust"], issuer=d["issuer"], seg=d["seg"], filed=d["filing"]["filed"],
                           cutoff=first_p, n=int(T["n"]), bal=T["end_bal"],
@@ -249,10 +248,13 @@ def main(aggdir, out, filings_csv):
     )
     import lenders
     base = os.path.dirname(out)
-    data["banks"] = lenders.summarize_fdic(os.path.join(base, "fdic.json"))
+    data["banks"] = lenders.summarize_fdic(os.path.join(base, "fdic.json"), hist_dir=os.path.join(base, "hist", "bank"))
     data["cus"] = lenders.summarize_ncua(os.path.join(base, "ncua_summary.json"))
     import leases
-    data["leases"] = leases.summarize(aggdir)
+    data["leases"] = leases.summarize(aggdir, files=window_files)
+    data["abs_long"] = hist_abs.for_page(history)
+    for k in ("banks", "cus"):  # the industry long series stays; per-institution history is in separate files
+        pass
     import datetime
     data["generated"] = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="minutes")
     json.dump(data, open(out, "w"), separators=(",", ":"), default=float)
@@ -262,4 +264,4 @@ def main(aggdir, out, filings_csv):
         if L: print(f"{k:11s} bal ${L['bal']/1e9:6.1f}B loans {L['n']:>9,} dq60 {L['dq60']*100:5.2f}% netloss {L['net_loss']*100 if L['net_loss'] else 0:5.2f}% fico {L['fico']:.0f} newrepos {L['new_repos']} rec {L['recovery']}")
 
 if __name__ == "__main__":
-    main(sys.argv[1], sys.argv[2], sys.argv[3])
+    main(*sys.argv[1:5])

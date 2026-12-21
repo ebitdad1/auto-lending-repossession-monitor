@@ -8,8 +8,8 @@ import json, glob, os, re
 from collections import defaultdict
 
 SHELVES = [(r"gm financial", "GM Financial (GMALT)"), (r"ford credit", "Ford Credit (FORDL)"), (r"nissan", "Nissan (NALT)"),
-           (r"mercedes", "Mercedes-Benz (MBALT)"), (r"bmw", "BMW (BMWLT)"), (r"volkswagen", "Volkswagen (VWALT)"),
-           (r"world omni", "World Omni (WOLS)"), (r"porsche", "Porsche (PILOT)")]
+           (r"merced", "Mercedes-Benz (MBALT)"), (r"bmw", "BMW (BMWLT)"), (r"volkswagen", "Volkswagen (VWALT)"),
+           (r"world omni", "World Omni (WOLS)"), (r"porsche", "Porsche (PILOT)"), (r"hyundai", "Hyundai (HALST)")]
 
 def shelf_of(trust):
     t = trust.lower()
@@ -32,9 +32,9 @@ def norm_make(m):
 
 SUMS = ["n", "beg_val", "end_val", "dq30_val", "dq60_val", "fico_w", "fico_bal", "base_res", "acq", "new_val"]
 
-def summarize(aggdir):
+def summarize(aggdir, files=None):
     by = {}
-    for fn in glob.glob(os.path.join(aggdir, "*.json")):
+    for fn in (files if files is not None else glob.glob(os.path.join(aggdir, "*.json"))):
         try: d = json.load(open(fn))
         except Exception: continue
         if "skip" in d or (d.get("meta") or {}).get("kind") != "autolease": continue
