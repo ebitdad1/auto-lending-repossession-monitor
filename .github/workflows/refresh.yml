@@ -4,7 +4,7 @@ on:
     - cron: "17 11 * * *"     # daily, 6:17 AM Eastern (EDGAR posts ABS-EE filings all month)
   workflow_dispatch: {}
 permissions:
-  contents: write   # lets the job save the updated history_abs.json back to the repository
+  contents: write   # lets the job save the updated history files back to the repository
   pages: write
   id-token: write
 concurrency: { group: refresh, cancel-in-progress: false }
@@ -33,8 +33,8 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add history_abs.json
-          git diff --cached --quiet || (git commit -m "Update auto ABS history" && git pull --rebase && git push)
+          git add history_abs.json history_equipment.json
+          git diff --cached --quiet || (git commit -m "Update ABS history" && git pull --rebase && git push)
       - uses: actions/upload-pages-artifact@v3
         with: { path: site }
   deploy:
