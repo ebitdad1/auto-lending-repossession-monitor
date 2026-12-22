@@ -26,6 +26,8 @@ python3 ingest.py data/filings.csv data/agg --since "$SINCE" --workers 3
 python3 fetch_fdic.py data/fdic.json --since 2011-01-01 || echo "FDIC pull failed; continuing"
 # credit unions (NCUA 5300 Call Reports) — quarterly zip files from ncua.gov
 python3 fetch_ncua.py data/ncua_summary.json --since 2011-03 --cache data/ncua --hist data/hist/cu || echo "NCUA pull failed; continuing"
+# equipment and heavy-truck securitizations (10-D servicer reports); new reports are added to history_equipment.json
+python3 fetch_equipment.py data/idx history_equipment.json || echo "Equipment pull failed; continuing"
 # long ABS history: recompute recent months from saved filings, keep older months from history_abs.json
 python3 hist_abs.py data/agg history_abs.json
 python3 build_data.py data/agg data/dashboard.json data/filings.csv history_abs.json

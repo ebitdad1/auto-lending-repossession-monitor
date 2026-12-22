@@ -81,7 +81,7 @@
   <p class="updates"><b>Updates automatically.</b> New securitization filings are pulled from SEC EDGAR every morning, and bank and credit union figures are added each quarter as the FDIC and NCUA release them.</p>
   <div class="note" id="asof"></div>
   <nav class="abs-nav">
-    <a href="#holders">Who holds the loans</a><a href="#trends">ABS trends</a><a href="#repos">Repossessions</a><a href="#recoveries">Recoveries</a><a href="#issuers">Issuers</a><a href="#drill">Issuer detail</a><a href="#credit">Credit scores</a><a href="#deals">New deals</a><a href="#states">States</a><a href="#vehicles">Vehicles</a><a href="#leases">Leases</a><a href="#banks">Banks</a><a href="#cus">Credit unions</a><a href="#method">Method &amp; sources</a>
+    <a href="#holders">Who holds the loans</a><a href="#trends">ABS trends</a><a href="#repos">Repossessions</a><a href="#recoveries">Recoveries</a><a href="#issuers">Issuers</a><a href="#drill">Issuer detail</a><a href="#credit">Credit scores</a><a href="#deals">New deals</a><a href="#states">States</a><a href="#vehicles">Vehicles</a><a href="#leases">Leases</a><a href="#equip">Equipment &amp; trucks</a><a href="#banks">Banks</a><a href="#cus">Credit unions</a><a href="#method">Method &amp; sources</a>
   </nav>
 </header>
 
@@ -178,6 +178,17 @@
   <div class="abs-card" id="c-lease-make"><h3>Lease repossessions by make, last 3 months</h3><div class="chart"></div></div>
 </div>
 
+<h2 id="equip">Farm, construction equipment &amp; heavy trucks</h2>
+<p class="sub" id="equip-sub"></p>
+<section class="abs-kpis" id="equip-kpis"></section>
+<div class="abs-grid" style="margin-top:14px">
+  <div class="abs-card" id="c-eq-dq"><h3>61+ day delinquency, % of pool balance</h3><div class="legend eq-leg"></div><div class="chart"></div><div class="note">Principal balance of receivables 61+ days past due (Deere: 60+) ÷ pool balance. Daimler reports buckets only to 120 days. Farm loans often pay annually or semiannually, so one missed payment can sit in a late bucket for months.</div></div>
+  <div class="abs-card" id="c-eq-nl"><h3>Annualized net loss rate</h3><div class="legend eq-leg"></div><div class="chart"></div><div class="note">Monthly net losses × 12 ÷ beginning pool balance. Shown as a 3-month average: CNH and Deere book an estimated loss when equipment is repossessed and true it up at sale, so single months swing and can be negative. Daimler's loss tables aren't read consistently enough to include.</div></div>
+  <div class="abs-card" id="c-eq-inv"><h3>CNH: repossessed equipment not yet sold</h3><div class="chart"></div><div class="note">"Repossessed Equipment not Sold or Reassigned" at month end, all CNH Equipment Trusts combined, at estimated realizable value.</div></div>
+  <div class="abs-card" id="c-eq-bal"><h3>Pool balance in public equipment and truck ABS</h3><div class="legend eq-leg"></div><div class="chart"></div></div>
+</div>
+<div class="abs-card" style="margin-top:14px"><div class="tscroll"><table id="t-equip"></table></div><div class="note">Each public trust's latest monthly servicer report (Form 10-D, Exhibit 99.1). These trusts don't file loan-by-loan ABS-EE data, so there are no credit scores, states or makes here.</div></div>
+
 <h2 id="banks">Banks</h2>
 <p class="sub" id="bank-sub"></p>
 <section class="abs-kpis" id="bank-kpis"></section>
@@ -207,6 +218,7 @@
   <li><b>Credit tiers</b> come from the issuer's shelf (e.g. AmeriCredit, Exeter and Santander Drive are subprime; CarMax Select, Exeter Select and World Omni Select are near-prime). Credit score = <code>obligorCreditScore</code> at origination, weighted by current balance. Commercial-bureau scores on business borrowers (Ford, Ally) are left out.</li>
   <li><b>Timing.</b> Trusts file 2–4 weeks after month-end, so the latest month fills in over a few weeks. Months with thin coverage at the edges of the window are left out. Amended filings (ABS-EE/A) replace originals.</li>
   <li><b>Vehicle leases.</b> ABS-EE Exhibit 102 for public auto lease trusts (Schedule AL Item 4). Codes from the SEC's lease schema: termination 1 = payoff (buyout), 2 = return, 3 = repossession, 4 = repurchase, 98 = other. Each lease's termination, sale and charge-off is counted once, in the first month it appears, by matching against the trust's earlier filings. A turned-in vehicle counts as sold in the first month its net proceeds reach half its residual value; smaller later amounts are post-sale collections. Values are securitization values (present value of remaining payments plus residual). BMW codes active leases with zero-balance code 99 ("unavailable"), which is treated as active. Lease trusts are kept out of the auto loan totals above.</li>
+  <li><b>Equipment and heavy trucks.</b> Monthly servicer reports (Form 10-D, Exhibit 99.1) of CNH Equipment Trust, John Deere Owner Trust and Daimler Trucks Retail Trust, read line by line. The SEC requires loan-level ABS-EE data only for auto loans, auto leases and mortgages, so these trusts report pool totals only. Delinquency is the principal balance of past-due receivables (CNH counts repossessed receivables at estimated realizable value); Deere reports past-due principal from 2017 on, earlier only scheduled payments, which are left out. Net losses are the trust's reported monthly figure, annualized on the beginning pool balance; Daimler's is its own reported annualized rate. Captive lenders' own 10-K/10-Q filings (Caterpillar Financial, PACCAR Financial, John Deere Capital, CNH Industrial Capital) cover their whole books but are quarterly and tag loan data inconsistently, so they aren't used. RVs, boats, powersports and most other equipment lenders don't securitize publicly and have no official source.</li>
   <li><b>Banks.</b> FDIC Call Reports (FFIEC 031/041/051) through the FDIC BankFind Suite API (api.fdic.gov): auto loans from Schedule RC-C item 6.c; past due 30–89 days, 90+ days still accruing, and nonaccrual from Schedule RC-N; charge-offs and recoveries from Schedule RI-B item 5.b, for the quarter. Banks file about 30 days after quarter-end. Bank past-due buckets (30–89 days) differ from the ABS buckets (31+/61+), so the two aren't directly comparable.</li>
   <li><b>Credit unions.</b> NCUA 5300 Call Report quarterly data files (ncua.gov), federally insured credit unions only, matching NCUA's published totals. Vehicle loans = accounts 385 (new) + 370 (used); delinquency 30–59 days (020C) and 60+ days (021C–023C); charge-offs and recoveries (550C, 551C) are year-to-date, so each quarter is the change from the prior quarter; indirect loans (IN0002); repossessed vehicles held (AS0024). Checked: Q3 2026 vehicle loans $495.4B ($165.7B new, $329.7B used), the same as NCUA's Quarterly Credit Union Data Summary.</li>
   <li><b>Not investment advice.</b> These are computed figures. Check them against each trust's 10-D servicer report before relying on them.</li>
@@ -610,6 +622,34 @@ function leasesSection(){
   hbarChart(document.getElementById('c-lease-make'),mk.map(m=>({label:m.make,v:m.repos_3m,color:ac,tip:[{label:'lease repos (3 mo)',value:num(m.repos_3m)},{label:'active leases',value:num(m.n)}]})),{vfmt:num,labW:110});
 }
 
+const EQC={'John Deere (JDOT)':'--s3','CNH Industrial Capital (CNH)':'--s2','Daimler Truck (DTRT)':'--s1'};
+function equipSection(){
+  const E=D.equipment; const sub=document.getElementById('equip-sub'); if(!E){ sub.textContent='Equipment data is not in this build.'; return; }
+  const sh=E.shelves, tot=E.series.All, n=E.months.length-1;
+  sub.textContent='Monthly servicer reports (Form 10-D) from every public equipment and heavy-truck loan securitization: '+sh.map(s=>s.name.replace(/ \(.*/,'')).join(', ')+'. '+num(tot.trusts[n])+' trusts reporting for '+monLong(E.latest)+'. Captive lenders (Deere, CNH, Caterpillar, Kubota, AGCO, PACCAR) hold most of their loans on balance sheet; only Deere, CNH and Daimler Truck securitize in public deals.';
+  const yago=Math.max(0,n-12);
+  const kp=[{lab:'Equipment & truck loans in public ABS', val:bn(tot.bal[n]), cmp:[['trusts',num(tot.trusts[n])]]}];
+  sh.forEach(s=>kp.push({lab:s.name.replace(/ \(.*/,'')+' · 61+ DQ, '+monLab(s.ym), val:pct(s.dq61), cmp:[['a year ago',pct((E.series[s.name].dq61||[])[yago])],['net loss (ann.)',pct(s.net_loss)]]}));
+  kpiRow(document.getElementById('equip-kpis'),kp);
+  const names=sh.map(s=>s.name);
+  const has=(nm,k)=>(E.series[nm][k]||[]).some(v=>v!=null); const nlNames=names.filter(nm=>has(nm,'net_loss'));
+  document.querySelectorAll('.eq-leg').forEach(lg=>{ lg.replaceChildren(); (lg.closest('#c-eq-nl')?nlNames:names).forEach(nm=>{ const sp=el('span'); const i=el('i'); i.style.background=css(EQC[nm]); sp.appendChild(i); sp.appendChild(document.createTextNode(nm.replace(/ \(.*/,''))); lg.appendChild(sp); }); });
+  const ser=k=>names.map(nm=>({name:nm.replace(/ \(.*/,''),color:css(EQC[nm]),values:E.series[nm][k]}));
+  lineChart(document.getElementById('c-eq-dq'),{...R(E.months,ser('dq61')),yfmt:v=>pct(v,1),vfmt:v=>pct(v,2)});
+  // net loss: 3-month average smooths the true-ups
+  const sm=a=>a.map((v,i)=>{ const w=a.slice(Math.max(0,i-2),i+1).filter(x=>x!=null); return v==null||!w.length?null:w.reduce((p,q)=>p+q,0)/w.length; });
+  lineChart(document.getElementById('c-eq-nl'),{...R(E.months,nlNames.map(nm=>({name:nm.replace(/ \(.*/,''),color:css(EQC[nm]),values:sm(E.series[nm].net_loss)}))),yfmt:v=>pct(v,1),vfmt:v=>v==null?'—':pct(v,2)+' (3-mo avg)'});
+  const cn=E.series['CNH Industrial Capital (CNH)'];
+  if(cn){ const RR=R(E.months,[{name:'Repossessed, unsold',values:cn.repo_inv}]); const i0=Math.max(0,RR.series[0].values.findIndex(v=>v!=null));
+    stackChart(document.getElementById('c-eq-inv'),{x:RR.x.slice(i0),series:[{name:'Repossessed equipment, unsold',color:css('--s2'),values:RR.series[0].values.slice(i0).map(v=>v??0)}],yfmt:v=>'$'+(v/1e6).toFixed(0)+'M',vfmt:usd}); }
+  lineChart(document.getElementById('c-eq-bal'),{...R(E.months,ser('bal')),yfmt:v=>'$'+(v>=1e9?(v/1e9).toFixed(1)+'B':Math.round(v/1e6)+'M'),vfmt:bn});
+  table(document.getElementById('t-equip'),[
+    {key:'trust',label:'Trust',l:true,render:(td,r)=>{ const a=el('a',{href:'https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK='+r.cik+'&type=10-D',target:'_blank',rel:'noopener'},r.trust); td.appendChild(a); }},{key:'shelf',label:'Issuer',l:true,fmt:v=>v.replace(/ \(.*/,'')},{key:'ym',label:'Month',fmt:monLab},
+    {key:'bal',label:'Pool balance',fmt:bn},{key:'n',label:'Loans',fmt:v=>v?num(v):'—'},{key:'dq61',label:'61+ DQ',fmt:v=>pct(v)},
+    {key:'d181',label:'181+ days ($)',fmt:v=>v==null?'—':usd(v)},{key:'net_loss',label:'Net loss (ann.)',fmt:v=>v==null?'—':pct(v)},{key:'repo_inv',label:'Repossessed, unsold',fmt:v=>v==null?'—':usd(v)}
+  ], E.trusts, 'bal');
+}
+
 const HIST={bank:null,cu:null};
 async function loadHist(kind, id, name){
   const host=document.getElementById(kind==='bank'?'bank-hist':'cu-hist'); host.replaceChildren();
@@ -639,9 +679,9 @@ function drawHist(kind){
   specs.forEach(([t,ser,yf,vf,bal],i)=>lineChart(cards[i],{...R(qs,ser.map(s=>({...s,color:col}))),xl:qLab,xh:qLong,height:180,yfmt:bal?(v=>'$'+(v>=1e9?(v/1e9).toFixed(1)+'B':Math.round(v/1e6)+'M')):yf,vfmt:vf}));
   host.appendChild(el('div',{class:'note'},'Quarterly, from '+(kind==='bank'?'FDIC Call Reports since Q1 2011':'NCUA 5300 Call Reports since Q1 2011 (delinquency and charge-offs from late 2013)')+'. Time range follows the buttons at the top.'));
 }
-function redraw(){ holders(); trends(); drill(); leasesSection(); banks(); cus(); drawHist('bank'); drawHist('cu'); }
+function redraw(){ holders(); trends(); drill(); leasesSection(); equipSection(); banks(); cus(); drawHist('bank'); drawHist('cu'); }
 
-function all(){ rangeBar(); legends(); kpis(); holders(); trends(); issuers(); drill(); credit(); deals(); states(); vehicles(); leasesSection(); banks(); cus();
+function all(){ rangeBar(); legends(); kpis(); holders(); trends(); issuers(); drill(); credit(); deals(); states(); vehicles(); leasesSection(); equipSection(); banks(); cus();
   document.getElementById('foot').textContent='Data: SEC EDGAR Form ABS-EE (Exhibit 102), FDIC Call Reports, NCUA 5300 Call Reports. Built '+D.generated.replace('T',' ')+' UTC.'; }
 document.getElementById('st-metric').addEventListener('change',states);
 all(); let rt; addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(()=>{redraw();credit();deals();vehicles();},150);});

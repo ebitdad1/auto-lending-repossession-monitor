@@ -253,6 +253,8 @@ def main(aggdir, out, filings_csv, history="history_abs.json"):
     import leases
     data["leases"] = leases.summarize(aggdir, files=window_files)
     data["abs_long"] = hist_abs.for_page(history)
+    import equipment
+    data["equipment"] = equipment.summarize(os.path.join(os.path.dirname(history) or ".", "history_equipment.json"))
     for k in ("banks", "cus"):  # the industry long series stays; per-institution history is in separate files
         pass
     import datetime

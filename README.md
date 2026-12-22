@@ -76,3 +76,15 @@ ever cleared, the next run simply rebuilds history (about 40 minutes).
 - Non-bank lenders' originations and charge-offs from 10-K/10-Q XBRL (`data.sec.gov/api/xbrl/companyfacts/`), e.g. Credit Acceptance, Carvana, CarMax.
 - Check each trust against its 10-D servicer report (Exhibit 99.1) automatically, flagging gaps of more than 5%.
 - Email alerts when an issuer's 60+ delinquency or repo rate jumps month over month.
+
+## Equipment and heavy trucks
+
+`fetch_equipment.py` reads the monthly servicer report (Form 10-D, Exhibit 99.1) of every public equipment and heavy-truck loan securitization on EDGAR:
+
+- **CNH Equipment Trust**: CNH Industrial Capital (Case IH, New Holland farm and construction equipment)
+- **John Deere Owner Trust**: John Deere Capital (farm, construction, forestry and turf equipment)
+- **Daimler Trucks Retail Trust**: Daimler Truck Financial (Freightliner and Western Star trucks), since 2020
+
+These trusts don't file loan-level ABS-EE data (the SEC requires it only for auto loans, auto leases and mortgages), so each report gives pool totals: balance, delinquency buckets, net losses and (CNH only) repossessed equipment not yet sold. Each report is read once and saved in `history_equipment.json`, which the daily job commits back to the repository. `equipment.py` turns that file into the page's charts. A trust missing one month's report has its prior month's balances carried forward, without losses.
+
+Not covered, because no official public source exists: captive lenders' on-balance-sheet books month by month (their 10-K/10-Q filings are quarterly and tag loan data inconsistently), Caterpillar, Kubota, AGCO and PACCAR (no public securitizations), and RVs, boats and powersports.
